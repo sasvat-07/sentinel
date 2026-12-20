@@ -1,0 +1,75 @@
+#include <unistd.h>
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <string>
+
+#include "sentinel/git/subprocess.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+
+struct TempDir {
+    fs::path path;
+    explicit TempDir(const std::string& tag) {
+        path =
+            fs::temp_directory_path() / ("sentinel_cli_" + tag + "_" + std::to_string(::getpid()));
+        fs::remove_all(path);
+        fs::create_directories(path);
+    }
+    ~TempDir() {
+        std::error_code ec;
+        fs::remove_all(path, ec);
+    }
+};
+
+void write_file(const fs::path& p, const std::string& s) {
+    fs::create_directories(p.parent_path());
+    std::ofstream out(p);
+    out << s;
+}
+
+}  // namespace
+
+TEST_CASE("CLI exit codes, JSON output, and default redaction", "[cli]") {
+    const std::string bin = SENTINEL_BINARY_PATH;
+
+    SECTION("clean directory exits 0") {
+        TempDir tmp("clean");
+        write_file(tmp.path / "hello.cpp", "int main() { return 0; }\n");
+        auto res = sentinel::run_subprocess({bin, "scan", tmp.path.string(), "--format", "json"});
+        REQUIRE(res.has_value());
+        REQUIRE(res.value().exit_code == 0);
+        auto doc = nlohmann::json::parse(res.value().stdout_data);
+        REQUIRE(doc["findings"].empty());
+        REQUIRE(doc["schema_version"] == "1.0");
+    }
+
+    SECTION("findings directory exits 1 and redacts secret by default") {
+        TempDir tmp("dirty");
+        const std::string aws = std::string("AK") + "IA" + "0123456789ABCDEF";
+        write_file(tmp.path / "cfg.py", "key = \"" + aws + "\"\n");
+
+        auto res = sentinel::run_subprocess(
+            {bin, "scan", tmp.path.string(), "--format", "json", "--timing", "--workers", "2"});
+        REQUIRE(res.has_value());
+        REQUIRE(res.value().exit_code == 1);
+        // Raw secret must never appear in redacted output.
+        REQUIRE(res.value().stdout_data.find(aws) == std::string::npos);
+        REQUIRE(res.value().stderr_data.find("timing:") != std::string::npos);
+
+        auto doc = nlohmann::json::parse(res.value().stdout_data);
+        REQUIRE(doc["findings"].size() == 1);
+        REQUIRE(doc["findings"][0]["rule_id"] == "aws-access-key-id");
+        REQUIRE(doc["findings"][0]["secret"] == "AKIA****");
+    }
+
+    SECTION("missing path exits 2") {
+        auto res = sentinel::run_subprocess({bin, "scan", "/nonexistent_sentinel_path_xyz"});
+        REQUIRE(res.has_value());
+        REQUIRE(res.value().exit_code == 2);
+    }
+}
