@@ -1,0 +1,99 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "sentinel/core/finding.hpp"
+#include "sentinel/core/result.hpp"
+
+struct pcre2_real_code_8;
+struct pcre2_real_match_data_8;
+struct pcre2_real_match_context_8;
+
+namespace sentinel {
+
+struct Pcre2CodeDeleter {
+    void operator()(pcre2_real_code_8* p) const noexcept;
+};
+
+struct Pcre2MatchDataDeleter {
+    void operator()(pcre2_real_match_data_8* p) const noexcept;
+};
+
+struct Pcre2MatchContextDeleter {
+    void operator()(pcre2_real_match_context_8* p) const noexcept;
+};
+
+// Simple container holding one instance per worker thread (prepared before parallel region).
+template <typename T>
+class PerThread {
+   public:
+    PerThread() = default;
+    void resize(std::size_t n) { items_.resize(n); }
+    std::size_t size() const noexcept { return items_.size(); }
+    T& at(std::size_t idx) { return items_.at(idx); }
+    const T& at(std::size_t idx) const { return items_.at(idx); }
+
+   private:
+    std::vector<T> items_;
+};
+
+// Mutable per-thread regex scratch state (never shared across threads).
+struct ScanScratch {
+    std::vector<std::unique_ptr<pcre2_real_match_data_8, Pcre2MatchDataDeleter>> match_data;
+    std::unique_ptr<pcre2_real_match_context_8, Pcre2MatchContextDeleter> match_ctx;
+
+    void prepare(const std::vector<struct CompiledRule>& rules);
+};
+
+struct CompiledRule {
+    Rule rule;
+    std::vector<std::string> lower_keywords;
+    std::vector<std::string> lower_stopwords;
+    std::unique_ptr<pcre2_real_code_8, Pcre2CodeDeleter> code;
+    bool jit_enabled = false;
+};
+
+struct Allowlist {
+    std::vector<std::string> path_patterns;
+    std::vector<std::string> regex_patterns;
+    std::vector<std::string> stopwords;  // stored lowercase
+    std::vector<std::unique_ptr<pcre2_real_code_8, Pcre2CodeDeleter>> compiled_paths;
+    std::vector<std::unique_ptr<pcre2_real_code_8, Pcre2CodeDeleter>> compiled_regexes;
+};
+
+// Immutable after build(). All methods invoked during scanning are const and thread-safe.
+class RuleSet {
+   public:
+    RuleSet() = default;
+    RuleSet(RuleSet&&) noexcept = default;
+    RuleSet& operator=(RuleSet&&) noexcept = default;
+    RuleSet(const RuleSet&) = delete;
+    RuleSet& operator=(const RuleSet&) = delete;
+
+    static Result<RuleSet> compile(std::vector<Rule> rules, Allowlist allowlist = {});
+
+    const std::vector<CompiledRule>& rules() const noexcept { return rules_; }
+    const Allowlist& allowlist() const noexcept { return allowlist_; }
+
+    // Create a fresh ScanScratch for this RuleSet (thread-safe; const).
+    ScanScratch make_scratch() const;
+
+    // Match helper using caller-owned match data/context.
+    bool is_path_allowlisted(std::string_view path, ScanScratch& scratch) const;
+    bool is_secret_allowlisted(std::string_view secret, ScanScratch& scratch) const;
+
+    static constexpr std::uint32_t kDefaultMatchLimit = 100000;
+    static constexpr std::uint32_t kDefaultDepthLimit = 10000;
+
+   private:
+    std::vector<CompiledRule> rules_;
+    Allowlist allowlist_;
+    // Extra compiled-regex count for allowlist scratch buffers stored in ScanScratch via local
+    // allocation if needed; allowlist checks use dedicated lightweight match_data.
+};
+
+}  // namespace sentinel
