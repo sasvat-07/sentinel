@@ -1,0 +1,169 @@
+#include <CLI/CLI.hpp>
+#include <csignal>
+#include <cstdint>
+#include <filesystem>
+#include <iomanip>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "sentinel/core/finding.hpp"
+#include "sentinel/core/parallel.hpp"
+#include "sentinel/core/ruleset.hpp"
+#include "sentinel/detector/starter_rules.hpp"
+#include "sentinel/report/json_reporter.hpp"
+#include "sentinel/report/text_reporter.hpp"
+#include "sentinel/scanner/file_discovery.hpp"
+#include "sentinel/scanner/parallel_scan.hpp"
+
+namespace {
+
+sentinel::StopFlag g_stop_flag;
+
+void handle_signal(int /*sig*/) {
+    g_stop_flag.request();
+}
+
+constexpr int kExitClean = 0;
+constexpr int kExitFindings = 1;
+constexpr int kExitError = 2;
+constexpr int kExitInterrupted = 130;
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::signal(SIGINT, handle_signal);
+    std::signal(SIGTERM, handle_signal);
+
+    CLI::App app{"Sentinel — C++20 parallel secrets scanner (OpenMP edition)", "sentinel"};
+    app.set_version_flag("--version", SENTINEL_VERSION);
+    app.require_subcommand(1);
+
+    auto* scan_cmd = app.add_subcommand("scan", "Scan files or directories for hardcoded secrets");
+
+    std::string target_path = ".";
+    std::string format = "text";
+    double max_size_mb = 10.0;
+    std::vector<std::string> excludes;
+    int workers = 0;
+    bool timing = false;
+    bool verbose = false;
+    bool no_redact = false;
+    bool strict = false;
+    bool no_entropy = false;
+
+    scan_cmd->add_option("path", target_path, "File or directory path to scan")->default_val(".");
+    scan_cmd->add_option("--format", format, "Output format (text|json)")
+        ->check(CLI::IsMember({"text", "json"}))
+        ->default_val("text");
+    scan_cmd->add_option("--max-size", max_size_mb, "Maximum file size to scan in MiB")
+        ->check(CLI::PositiveNumber)
+        ->default_val(10.0);
+    scan_cmd->add_option("--exclude", excludes, "Extra glob/substring pattern to exclude");
+    scan_cmd
+        ->add_option("-j,--workers,--jobs", workers,
+                     "Worker threads (0 = automatic; stored for Phase 2, serial in Phase 1)")
+        ->check(CLI::NonNegativeNumber)
+        ->default_val(0);
+    scan_cmd->add_flag("--timing", timing, "Print per-stage wall-clock timing to stderr");
+    scan_cmd->add_flag("--verbose", verbose, "Print effective settings and summary to stderr");
+    scan_cmd->add_flag("--no-redact", no_redact, "Show raw secret values in output");
+    scan_cmd->add_flag("--strict", strict, "Exit with code 2 on scan errors even with no findings");
+    scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
+
+    CLI11_PARSE(app, argc, argv);
+
+    if (!*scan_cmd) {
+        return kExitError;
+    }
+
+    const double total_t0 = par_now();
+
+    sentinel::ScanOptions opt;
+    opt.max_bytes = static_cast<std::uint64_t>(max_size_mb * 1024.0 * 1024.0);
+    opt.extra_excludes = std::move(excludes);
+    opt.workers = workers;
+    opt.strict = strict;
+    opt.enable_entropy_pass = !no_entropy;
+
+    const int effective_workers = sentinel::resolve_workers(opt.workers);
+    if (verbose) {
+        std::cerr << "[sentinel] version=" << SENTINEL_VERSION
+                  << " openmp=" << (par_enabled() ? "on" : "off")
+                  << " requested_workers=" << opt.workers
+                  << " effective_workers=" << effective_workers << " (phase-1 execution: serial)\n";
+    }
+
+    // Compile starter RuleSet once before scanning (immutable thereafter).
+    auto ruleset_res =
+        sentinel::RuleSet::compile(sentinel::starter_rules(), sentinel::default_allowlist());
+    if (!ruleset_res) {
+        std::cerr << "error: failed to compile ruleset: " << ruleset_res.error().message << "\n";
+        return kExitError;
+    }
+    const sentinel::RuleSet rules = std::move(ruleset_res.value());
+
+    // Stage A: Discover & filter.
+    const double discover_t0 = par_now();
+    auto disc_res = sentinel::discover_files(std::filesystem::path(target_path), opt);
+    const double discover_s = par_now() - discover_t0;
+    if (!disc_res) {
+        std::cerr << "error: " << disc_res.error().message << "\n";
+        return kExitError;
+    }
+    auto disc = std::move(disc_res.value());
+
+    // Stage B & C: Scan (serial in Phase 1) and deterministic merge/sort.
+    sentinel::ScanResult result = sentinel::scan_files(disc.tasks, rules, opt, g_stop_flag);
+    result.timings.discover_s = discover_s;
+    result.files_discovered = disc.files_discovered;
+    result.files_skipped += disc.files_skipped;
+    result.errors.insert(result.errors.begin(), disc.errors.begin(), disc.errors.end());
+
+    // Emit non-fatal scan warnings to stderr (never containing secrets).
+    for (const auto& err : result.errors) {
+        std::cerr << "warning: " << err.file << ": " << err.message << "\n";
+    }
+
+    // Stage D: Report.
+    const double report_t0 = par_now();
+    sentinel::ReportOptions rep_opt;
+    rep_opt.redact = !no_redact;
+    if (format == "json") {
+        sentinel::write_json_report(std::cout, result, rep_opt);
+    } else {
+        sentinel::write_text_report(std::cout, result, rep_opt);
+    }
+    result.timings.report_s = par_now() - report_t0;
+    result.timings.total_s = par_now() - total_t0;
+
+    if (timing) {
+        const double mib = static_cast<double>(result.bytes_scanned) / (1024.0 * 1024.0);
+        const double mib_per_s = result.timings.scan_s > 0.0 ? (mib / result.timings.scan_s) : 0.0;
+        std::cerr << std::fixed << std::setprecision(4) << "timing:\n"
+                  << "  discover:   " << result.timings.discover_s << " s"
+                  << " (mode=" << (disc.used_git ? "git" : "fs") << ")\n"
+                  << "  sort:       " << result.timings.sort_s << " s\n"
+                  << "  scan:       " << result.timings.scan_s << " s"
+                  << " (" << std::setprecision(2) << mib << " MiB, " << mib_per_s << " MiB/s)\n"
+                  << std::setprecision(4) << "  merge_sort: " << result.timings.merge_sort_s
+                  << " s\n"
+                  << "  report:     " << result.timings.report_s << " s\n"
+                  << "  busy_max:   " << result.timings.busy_max_s << " s\n"
+                  << "  total:      " << result.timings.total_s << " s\n"
+                  << "  files:      discovered=" << result.files_discovered
+                  << " scanned=" << result.files_scanned << " skipped=" << result.files_skipped
+                  << " errors=" << result.errors.size() << "\n";
+    }
+
+    if (result.interrupted) {
+        return kExitInterrupted;
+    }
+    if (!result.findings.empty()) {
+        return kExitFindings;
+    }
+    if (opt.strict && !result.errors.empty()) {
+        return kExitError;
+    }
+    return kExitClean;
+}
