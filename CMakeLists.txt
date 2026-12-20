@@ -1,0 +1,185 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(
+    sentinel
+    VERSION 0.1.0
+    DESCRIPTION "C++20 parallel secrets scanner (OpenMP edition)"
+    LANGUAGES C CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(SENTINEL_OPENMP "Enable OpenMP parallel execution support" ON)
+option(SENTINEL_BUILD_TESTS "Build Sentinel unit and integration tests" ON)
+option(SENTINEL_WERROR "Treat compiler warnings as errors" OFF)
+option(SENTINEL_ENABLE_PCRE2_JIT "Enable PCRE2 JIT compilation" ON)
+
+# --- Dependencies (FetchContent, pinned) ---
+include(FetchContent)
+
+# CLI11
+FetchContent_Declare(
+    CLI11
+    GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
+    GIT_TAG v2.4.2
+    GIT_SHALLOW TRUE
+    SYSTEM
+)
+
+# toml++
+FetchContent_Declare(
+    tomlplusplus
+    GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
+    GIT_TAG v3.4.0
+    GIT_SHALLOW TRUE
+    SYSTEM
+)
+
+# nlohmann/json
+set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+set(JSON_Install OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.11.3
+    GIT_SHALLOW TRUE
+    SYSTEM
+)
+
+# PCRE2 (chosen in ADR-001; pure C, zero transitive deps)
+set(PCRE2_BUILD_PCRE2_8 ON CACHE BOOL "" FORCE)
+set(PCRE2_BUILD_PCRE2_16 OFF CACHE BOOL "" FORCE)
+set(PCRE2_BUILD_PCRE2_32 OFF CACHE BOOL "" FORCE)
+set(PCRE2_BUILD_PCRE2GREP OFF CACHE BOOL "" FORCE)
+set(PCRE2_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(PCRE2_SUPPORT_UNICODE ON CACHE BOOL "" FORCE)
+set(PCRE2_SUPPORT_JIT ${SENTINEL_ENABLE_PCRE2_JIT} CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    pcre2
+    GIT_REPOSITORY https://github.com/PCRE2Project/pcre2.git
+    GIT_TAG pcre2-10.44
+    GIT_SHALLOW TRUE
+    SYSTEM
+)
+
+FetchContent_MakeAvailable(CLI11 tomlplusplus nlohmann_json pcre2)
+
+# --- Warning interface target (applied only to Sentinel's own code) ---
+add_library(sentinel_warnings INTERFACE)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(sentinel_warnings INTERFACE -Wall -Wextra -Wpedantic)
+    if(SENTINEL_WERROR)
+        target_compile_options(sentinel_warnings INTERFACE -Werror -Werror=unknown-pragmas)
+    endif()
+endif()
+
+# --- OpenMP ---
+if(SENTINEL_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+endif()
+
+# --- Core library ---
+add_library(
+    sentinel_core STATIC
+    src/core/sha256.cpp
+    src/core/ruleset.cpp
+    src/detector/entropy.cpp
+    src/detector/line_splitter.cpp
+    src/detector/starter_rules.cpp
+    src/detector/scanner.cpp
+    src/git/subprocess.cpp
+    src/scanner/file_discovery.cpp
+    src/scanner/file_scanner.cpp
+    src/scanner/parallel_scan.cpp
+    src/report/text_reporter.cpp
+    src/report/json_reporter.cpp
+)
+
+target_include_directories(
+    sentinel_core
+    PUBLIC ${PROJECT_SOURCE_DIR}/include
+)
+
+target_compile_definitions(
+    sentinel_core
+    PUBLIC
+        PCRE2_CODE_UNIT_WIDTH=8
+        PCRE2_STATIC
+        SENTINEL_VERSION="${PROJECT_VERSION}"
+)
+
+target_link_libraries(
+    sentinel_core
+    PUBLIC
+        pcre2-8-static
+        nlohmann_json::nlohmann_json
+        tomlplusplus::tomlplusplus
+    PRIVATE
+        sentinel_warnings
+)
+
+if(SENTINEL_OPENMP)
+    target_link_libraries(sentinel_core PUBLIC OpenMP::OpenMP_CXX)
+endif()
+
+# --- CLI executable ---
+add_executable(sentinel src/main.cpp)
+target_link_libraries(
+    sentinel
+    PRIVATE
+        sentinel_core
+        CLI11::CLI11
+        sentinel_warnings
+)
+
+install(TARGETS sentinel RUNTIME DESTINATION bin)
+
+# --- Tests ---
+if(SENTINEL_BUILD_TESTS)
+    enable_testing()
+    FetchContent_Declare(
+        Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.7.1
+        GIT_SHALLOW TRUE
+        SYSTEM
+    )
+    FetchContent_MakeAvailable(Catch2)
+    list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
+    include(Catch)
+
+    add_executable(
+        sentinel_tests
+        tests/test_openmp_smoke.cpp
+        tests/test_entropy.cpp
+        tests/test_line_splitter.cpp
+        tests/test_sha256_redact.cpp
+        tests/test_detection.cpp
+        tests/test_discovery.cpp
+        tests/test_edge_cases.cpp
+        tests/test_thread_safety.cpp
+        tests/test_cli.cpp
+    )
+
+    target_compile_definitions(
+        sentinel_tests
+        PRIVATE SENTINEL_BINARY_PATH="$<TARGET_FILE:sentinel>"
+    )
+
+    target_link_libraries(
+        sentinel_tests
+        PRIVATE
+            sentinel_core
+            Catch2::Catch2WithMain
+            sentinel_warnings
+    )
+
+    # Ensure sentinel binary is built before running CLI tests
+    add_dependencies(sentinel_tests sentinel)
+
+    catch_discover_tests(sentinel_tests)
+endif()

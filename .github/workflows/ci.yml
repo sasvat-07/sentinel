@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  build-test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gcc-12-openmp
+            cc: gcc-12
+            cxx: g++-12
+            preset: debug
+            extra_flags: -DSENTINEL_WERROR=ON
+          - name: gcc-13-openmp
+            cc: gcc-13
+            cxx: g++-13
+            preset: release
+            extra_flags: -DSENTINEL_WERROR=ON
+          - name: gcc-13-serial
+            cc: gcc-13
+            cxx: g++-13
+            preset: serial
+            extra_flags: -DSENTINEL_WERROR=ON
+          - name: gcc-13-asan-ubsan
+            cc: gcc-13
+            cxx: g++-13
+            preset: asan-ubsan
+            extra_flags: -DSENTINEL_WERROR=ON
+          - name: gcc-13-tsan
+            cc: gcc-13
+            cxx: g++-13
+            preset: tsan
+            extra_flags: -DSENTINEL_WERROR=ON
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build python3 \
+            gcc-12 g++-12 gcc-13 g++-13 libgomp1
+
+      - name: Configure
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: cmake --preset ${{ matrix.preset }} ${{ matrix.extra_flags }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format
+
+      - name: Check formatting
+        run: |
+          find include src tests -type f \( -name '*.hpp' -o -name '*.cpp' \) \
+            | xargs clang-format --dry-run --Werror

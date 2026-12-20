@@ -1,0 +1,19 @@
+# Build directories
+build/
+out/
+cmake-build-*/
+
+# Generated corpora and scratch outputs
+corpus_*/
+*.tmp
+*.log
+
+# Local plan PDF (kept untracked per project preference)
+Sentinel_Phase_Plan_OpenMP.pdf
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+__pycache__/
+*.pyc
