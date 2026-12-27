@@ -6,6 +6,7 @@
 #include <cctype>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace sentinel {
@@ -96,6 +97,7 @@ void ScanScratch::prepare(const std::vector<CompiledRule>& rules) {
     for (const auto& r : rules) {
         match_data.emplace_back(pcre2_match_data_create_from_pattern(r.code.get(), nullptr));
     }
+    keyword_hits.assign(rules.size(), 0);
     match_ctx.reset(pcre2_match_context_create(nullptr));
     if (match_ctx) {
         pcre2_set_match_limit(match_ctx.get(), RuleSet::kDefaultMatchLimit);
@@ -106,6 +108,8 @@ void ScanScratch::prepare(const std::vector<CompiledRule>& rules) {
 Result<RuleSet> RuleSet::compile(std::vector<Rule> rules, Allowlist allowlist) {
     RuleSet rs;
     rs.rules_.reserve(rules.size());
+    std::stable_partition(rules.begin(), rules.end(),
+                          [](const Rule& r) { return !r.is_generic(); });
     for (auto& rule : rules) {
         bool jit = false;
         auto compiled = compile_pcre2(rule.regex, jit);
@@ -133,11 +137,33 @@ Result<RuleSet> RuleSet::compile(std::vector<Rule> rules, Allowlist allowlist) {
         for (const auto& sw : rule.stopwords) {
             cr.lower_stopwords.push_back(to_lower_copy(sw));
         }
+        for (const auto& [patterns, out] : {std::pair{&rule.allow_paths, &cr.allow_paths},
+                                            std::pair{&rule.allow_regexes, &cr.allow_regexes}}) {
+            for (const auto& pattern : *patterns) {
+                bool allow_jit = false;
+                auto allow = compile_pcre2(pattern, allow_jit);
+                if (!allow) {
+                    return Result<RuleSet>::err(
+                        "rule '" + rule.id + "': allowlist: " + allow.error().message,
+                        allow.error().code);
+                }
+                out->push_back(std::move(allow.value()));
+            }
+        }
+        cr.generic = rule.is_generic();
         cr.rule = std::move(rule);
         cr.code = std::move(compiled.value());
         cr.jit_enabled = jit;
         rs.rules_.push_back(std::move(cr));
     }
+
+    std::vector<std::vector<std::string>> groups;
+    groups.reserve(rs.rules_.size());
+    for (const auto& cr : rs.rules_) {
+        groups.push_back(cr.lower_keywords);
+        if (cr.lower_keywords.empty()) rs.has_keywordless_rules_ = true;
+    }
+    rs.keywords_ = KeywordMatcher(groups);
 
     rs.allowlist_.path_patterns = std::move(allowlist.path_patterns);
     rs.allowlist_.regex_patterns = std::move(allowlist.regex_patterns);
@@ -187,6 +213,12 @@ bool RuleSet::is_secret_allowlisted(std::string_view secret, ScanScratch& scratc
         }
     }
     return match_any_compiled(allowlist_.compiled_regexes, secret, scratch.match_ctx.get());
+}
+
+bool RuleSet::is_rule_allowlisted(const CompiledRule& rule, std::string_view path,
+                                  std::string_view secret, ScanScratch& scratch) const {
+    return match_any_compiled(rule.allow_paths, path, scratch.match_ctx.get()) ||
+           match_any_compiled(rule.allow_regexes, secret, scratch.match_ctx.get());
 }
 
 }  // namespace sentinel

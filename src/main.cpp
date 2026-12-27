@@ -1,6 +1,13 @@
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <CLI/CLI.hpp>
+#include <algorithm>
+#include <cerrno>
 #include <csignal>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -12,10 +19,12 @@
 #include "sentinel/core/config.hpp"
 #include "sentinel/core/finding.hpp"
 #include "sentinel/core/parallel.hpp"
+#include "sentinel/core/rules_lint.hpp"
 #include "sentinel/core/ruleset.hpp"
 #include "sentinel/git/git_utils.hpp"
 #include "sentinel/git/hook_install.hpp"
 #include "sentinel/report/json_reporter.hpp"
+#include "sentinel/report/sarif_reporter.hpp"
 #include "sentinel/report/text_reporter.hpp"
 #include "sentinel/scanner/file_discovery.hpp"
 #include "sentinel/scanner/parallel_scan.hpp"
@@ -32,6 +41,49 @@ constexpr int kExitClean = 0;
 constexpr int kExitFindings = 1;
 constexpr int kExitError = 2;
 constexpr int kExitInterrupted = 130;
+
+// Reports list where secrets are, so the file is readable by its owner only.
+bool write_private_file(const std::string& path, const std::string& text) {
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0) return false;
+    struct stat st{};
+    // An existing file keeps its old mode unless tightened; leave devices and pipes alone.
+    bool ok = ::fstat(fd, &st) == 0 && (!S_ISREG(st.st_mode) || ::fchmod(fd, 0600) == 0);
+    std::size_t done = 0;
+    while (ok && done < text.size()) {
+        const ssize_t n = ::write(fd, text.data() + done, text.size() - done);
+        if (n > 0) {
+            done += static_cast<std::size_t>(n);
+        } else if (n < 0 && errno != EINTR) {
+            ok = false;
+        }
+    }
+    return ::close(fd) == 0 && ok;
+}
+
+int run_rules_lint(const std::vector<std::string>& files) {
+    std::vector<std::string> problems;
+    std::size_t count = 0;
+    const auto check = [&](const sentinel::Result<sentinel::Config>& cfg) {
+        if (!cfg) {
+            problems.push_back(cfg.error().message);
+            return;
+        }
+        count += cfg.value().rules.size();
+        const auto& warnings = cfg.value().warnings;
+        problems.insert(problems.end(), warnings.begin(), warnings.end());
+        const auto found = sentinel::lint_rules(cfg.value().rules);
+        problems.insert(problems.end(), found.begin(), found.end());
+    };
+    if (files.empty()) {
+        check(sentinel::parse_config(sentinel::embedded_default_config(), "built-in rules"));
+    }
+    for (const auto& file : files) check(sentinel::load_config_file(file));
+    for (const auto& p : problems) std::cerr << "error: " << p << "\n";
+    if (!problems.empty()) return kExitError;
+    std::cout << count << " rule(s) OK\n";
+    return kExitClean;
+}
 
 int run_hook_install() {
     std::error_code ec;
@@ -78,6 +130,9 @@ int main(int argc, char** argv) {
     std::string config_file;
     std::string baseline_file;
     std::string baseline_write_file;
+    std::string output_file;
+    std::string fail_on = "medium";
+    double min_confidence = 0.5;
     int workers = 0;
     bool timing = false;
     bool verbose = false;
@@ -88,8 +143,8 @@ int main(int argc, char** argv) {
     bool no_entropy = false;
 
     scan_cmd->add_option("path", target_path, "File or directory path to scan")->default_val(".");
-    scan_cmd->add_option("--format", format, "Output format (text|json)")
-        ->check(CLI::IsMember({"text", "json"}))
+    scan_cmd->add_option("--format", format, "Output format (text|json|sarif)")
+        ->check(CLI::IsMember({"text", "json", "sarif"}))
         ->default_val("text");
     auto* max_size_opt =
         scan_cmd->add_option("--max-size", max_size_mb, "Maximum file size to scan in MiB")
@@ -108,6 +163,17 @@ int main(int argc, char** argv) {
                      "Write all current findings to a baseline (hashes only) and exit 0")
         ->excludes(staged_opt)
         ->excludes(hook_opt);
+    scan_cmd->add_option("--output", output_file,
+                         "Write the report to this file (mode 0600) instead of stdout");
+    auto* fail_on_opt =
+        scan_cmd->add_option("--fail-on", fail_on, "Lowest severity that fails the scan")
+            ->check(CLI::IsMember({"low", "medium", "high", "critical"}))
+            ->default_val("medium");
+    auto* min_confidence_opt = scan_cmd
+                                   ->add_option("--min-confidence", min_confidence,
+                                                "Lowest confidence (0-1) that fails the scan")
+                                   ->check(CLI::Range(0.0, 1.0))
+                                   ->default_val(0.5);
     auto* workers_opt = scan_cmd
                             ->add_option("-j,--workers,--jobs", workers,
                                          "Worker threads (0 = automatic, honoring OMP_NUM_THREADS)")
@@ -118,6 +184,12 @@ int main(int argc, char** argv) {
     scan_cmd->add_flag("--no-redact", no_redact, "Show raw secret values in output");
     scan_cmd->add_flag("--strict", strict, "Exit with code 2 on scan errors even with no findings");
     scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
+
+    auto* rules_cmd = app.add_subcommand("rules", "Work with detection rules");
+    rules_cmd->require_subcommand(1);
+    auto* lint_cmd = rules_cmd->add_subcommand("lint", "Check rules for mistakes");
+    std::vector<std::string> lint_files;
+    lint_cmd->add_option("files", lint_files, "TOML files to check (default: built-in rules)");
 
     auto* hook_cmd = app.add_subcommand("hook", "Manage the git pre-commit hook");
     hook_cmd->require_subcommand(1);
@@ -131,6 +203,7 @@ int main(int argc, char** argv) {
         return app.exit(e) == 0 ? kExitClean : kExitError;
     }
 
+    if (*lint_cmd) return run_rules_lint(lint_files);
     if (*install_cmd) return run_hook_install();
     if (*remove_cmd) return run_hook_remove();
     if (hook) {
@@ -161,6 +234,14 @@ int main(int argc, char** argv) {
 
     if (max_size_opt->count() == 0) max_size_mb = settings.max_file_size_mb.value_or(max_size_mb);
     if (workers_opt->count() == 0) workers = settings.workers.value_or(workers);
+
+    sentinel::FailPolicy policy;
+    policy.fail_on = sentinel::severity_from_string(fail_on).value_or(policy.fail_on);
+    policy.min_confidence = min_confidence;
+    if (fail_on_opt->count() == 0) policy.fail_on = settings.fail_on.value_or(policy.fail_on);
+    if (min_confidence_opt->count() == 0) {
+        policy.min_confidence = settings.min_confidence.value_or(policy.min_confidence);
+    }
 
     sentinel::ScanOptions opt;
     opt.max_bytes = static_cast<std::uint64_t>(max_size_mb * 1024.0 * 1024.0);
@@ -246,6 +327,19 @@ int main(int argc, char** argv) {
         return kExitClean;
     }
     if (baseline) {
+        // A partial scan would make entries for unscanned files look stale.
+        const bool full_scan = !staged && !result.interrupted && opt.extra_excludes.empty() &&
+                               std::filesystem::is_directory(target, ec) &&
+                               (!repo_root || std::filesystem::equivalent(target, *repo_root, ec));
+        if (full_scan) {
+            const auto stale = sentinel::stale_entries(result.findings, *baseline);
+            for (const auto& s : stale) {
+                std::cerr << "note: baseline entry no longer found: " << s << "\n";
+            }
+            if (!stale.empty()) {
+                std::cerr << "note: refresh the baseline with --baseline-write\n";
+            }
+        }
         result.baseline_suppressed = sentinel::apply_baseline(result.findings, *baseline);
     }
 
@@ -254,10 +348,20 @@ int main(int argc, char** argv) {
     sentinel::ReportOptions rep_opt;
     rep_opt.redact = !no_redact && settings.redact.value_or(true);
     rep_opt.include_timings = timing;
-    if (format == "json") {
-        sentinel::write_json_report(std::cout, result, rep_opt);
+    rep_opt.policy = policy;
+    rep_opt.color =
+        output_file.empty() && ::isatty(STDOUT_FILENO) == 1 && std::getenv("NO_COLOR") == nullptr;
+    const std::string report = format == "json"    ? sentinel::format_json_report(result, rep_opt)
+                               : format == "sarif" ? sentinel::format_sarif_report(result, rules)
+                                                   : sentinel::format_text_report(result, rep_opt);
+    if (output_file.empty()) {
+        std::cout << report << std::flush;
+    } else if (write_private_file(output_file, report)) {
+        std::cerr << "warning: " << output_file
+                  << " shows where secrets are; do not commit or share it\n";
     } else {
-        sentinel::write_text_report(std::cout, result, rep_opt);
+        std::cerr << "error: unable to write " << output_file << "\n";
+        return kExitError;
     }
     result.timings.report_s = par_now() - report_t0;
     result.timings.total_s = par_now() - total_t0;
@@ -286,11 +390,13 @@ int main(int argc, char** argv) {
     if (result.interrupted) {
         return kExitInterrupted;
     }
-    if (!result.findings.empty()) {
+    if (std::any_of(result.findings.begin(), result.findings.end(),
+                    [&](const sentinel::Finding& f) { return policy.blocks(f); })) {
         if (hook) {
             std::cerr << "\nsentinel: commit blocked. Remove the secret(s) above, git add, and "
                          "commit again.\n"
-                         "sentinel: false alarm? Add it to a baseline or allowlist, or bypass once "
+                         "sentinel: false alarm? Add a sentinel:ignore comment, use an allowlist "
+                         "or baseline, or bypass once "
                          "with SKIP=sentinel git commit\n";
         }
         return kExitFindings;

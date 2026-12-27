@@ -33,7 +33,7 @@ void write(const fs::path& p, const std::string& s) {
 }
 
 std::string aws(char fill) {
-    return std::string("AK") + "IA" + std::string(16, fill);
+    return std::string("AK") + "IA" + fill + "3ZK7MWX2TVB5NRJ";
 }
 
 }  // namespace

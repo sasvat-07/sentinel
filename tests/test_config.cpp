@@ -108,10 +108,10 @@ TEST_CASE("CLI honors config files and their precedence", "[config][cli]") {
 
     // User config adds a rule; it applies everywhere.
     write(dir / "xdg/sentinel/config.toml",
-          "[settings]\nworkers=2\n[[rules]]\nid='mine'\nregex='MYTOK_[a-z]+'\nseverity='low'\n");
+          "[settings]\nworkers=2\n[[rules]]\nid='mine'\nregex='MYTOK_[a-z]+'\nseverity='medium'\n");
     auto res = scan({"--format", "json"});
     REQUIRE(res.exit_code == 1);
-    REQUIRE(nlohmann::json::parse(res.stdout_data)["findings"][0]["severity"] == "low");
+    REQUIRE(nlohmann::json::parse(res.stdout_data)["findings"][0]["severity"] == "medium");
 
     // Repo config is found from a subdirectory and overrides the user's.
     write(dir / "repo/sentinel.toml",

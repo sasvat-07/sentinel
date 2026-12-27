@@ -8,6 +8,7 @@
 
 #include "sentinel/core/finding.hpp"
 #include "sentinel/core/result.hpp"
+#include "sentinel/detector/keyword_matcher.hpp"
 
 struct pcre2_real_code_8;
 struct pcre2_real_match_data_8;
@@ -50,12 +51,18 @@ struct ScanScratch {
     // last scan_buffer() call. Such rules may have missed a secret, so callers must report them.
     std::vector<std::size_t> aborted_rules;
 
+    std::vector<std::uint8_t> keyword_hits;  // one entry per rule, reused for every line
+    std::uint64_t inline_ignored = 0;        // set by the last scan_buffer() call
+
     void prepare(const std::vector<struct CompiledRule>& rules);
 };
 
 struct CompiledRule {
     Rule rule;
     std::vector<std::string> lower_keywords;
+    bool generic = false;
+    std::vector<std::unique_ptr<pcre2_real_code_8, Pcre2CodeDeleter>> allow_paths;
+    std::vector<std::unique_ptr<pcre2_real_code_8, Pcre2CodeDeleter>> allow_regexes;
     std::vector<std::string> lower_stopwords;
     std::unique_ptr<pcre2_real_code_8, Pcre2CodeDeleter> code;
     bool jit_enabled = false;
@@ -80,7 +87,10 @@ class RuleSet {
 
     static Result<RuleSet> compile(std::vector<Rule> rules, Allowlist allowlist = {});
 
+    // Specific rules first, generic rules last.
     const std::vector<CompiledRule>& rules() const noexcept { return rules_; }
+    const KeywordMatcher& keywords() const noexcept { return keywords_; }
+    bool has_keywordless_rules() const noexcept { return has_keywordless_rules_; }
     const Allowlist& allowlist() const noexcept { return allowlist_; }
 
     // Create a fresh ScanScratch for this RuleSet (thread-safe; const).
@@ -89,6 +99,8 @@ class RuleSet {
     // Match helper using caller-owned match data/context.
     bool is_path_allowlisted(std::string_view path, ScanScratch& scratch) const;
     bool is_secret_allowlisted(std::string_view secret, ScanScratch& scratch) const;
+    bool is_rule_allowlisted(const CompiledRule& rule, std::string_view path,
+                             std::string_view secret, ScanScratch& scratch) const;
 
     static constexpr std::uint32_t kDefaultMatchLimit = 100000;
     static constexpr std::uint32_t kDefaultDepthLimit = 10000;
@@ -96,8 +108,8 @@ class RuleSet {
    private:
     std::vector<CompiledRule> rules_;
     Allowlist allowlist_;
-    // Extra compiled-regex count for allowlist scratch buffers stored in ScanScratch via local
-    // allocation if needed; allowlist checks use dedicated lightweight match_data.
+    KeywordMatcher keywords_;
+    bool has_keywordless_rules_ = false;
 };
 
 }  // namespace sentinel

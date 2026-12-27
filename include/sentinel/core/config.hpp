@@ -18,6 +18,8 @@ struct Settings {
     std::optional<int> workers;
     std::optional<bool> redact;
     std::optional<bool> entropy;
+    std::optional<Severity> fail_on;
+    std::optional<double> min_confidence;
     std::optional<std::filesystem::path> baseline;  // resolved against the config file's directory
     std::vector<std::string> exclude;
     std::vector<std::string> disabled_rules;

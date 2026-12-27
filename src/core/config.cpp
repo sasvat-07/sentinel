@@ -61,10 +61,17 @@ void warn_unknown(const toml::table& tbl, std::initializer_list<std::string_view
 }
 
 Severity parse_severity(const std::string& text, const std::string& where) {
-    for (const Severity s : {Severity::Low, Severity::Medium, Severity::High, Severity::Critical}) {
-        if (text == to_string(s)) return s;
-    }
+    if (const auto s = severity_from_string(text)) return *s;
     throw ConfigError(where + "unknown severity '" + text + "' (use low, medium, high, critical)");
+}
+
+std::optional<double> get_fraction(const toml::table& tbl, std::string_view key,
+                                   const std::string& where) {
+    const auto value = get<double>(tbl, key, "a number", where);
+    if (value && !(*value >= 0.0 && *value <= 1.0)) {
+        throw ConfigError(where + "'" + std::string(key) + "' must be between 0 and 1");
+    }
+    return value;
 }
 
 Settings parse_settings(const toml::table& tbl, const std::string& source,
@@ -72,7 +79,7 @@ Settings parse_settings(const toml::table& tbl, const std::string& source,
     const std::string where = source + ": [settings] ";
     warn_unknown(tbl,
                  {"max_file_size_mb", "workers", "redact", "entropy", "baseline", "exclude",
-                  "disabled_rules"},
+                  "disabled_rules", "fail_on", "min_confidence"},
                  where, warnings);
     Settings s;
     s.max_file_size_mb = get<double>(tbl, "max_file_size_mb", "a number", where);
@@ -89,6 +96,10 @@ Settings parse_settings(const toml::table& tbl, const std::string& source,
     if (const auto b = get<std::string>(tbl, "baseline", "a string", where)) {
         s.baseline = base_dir / *b;
     }
+    if (const auto sev = get<std::string>(tbl, "fail_on", "a string", where)) {
+        s.fail_on = parse_severity(*sev, where);
+    }
+    s.min_confidence = get_fraction(tbl, "min_confidence", where);
     s.exclude = get_strings(tbl, "exclude", where);
     s.disabled_rules = get_strings(tbl, "disabled_rules", where);
     return s;
@@ -103,7 +114,7 @@ Rule parse_rule(const toml::table& tbl, std::size_t index, const std::string& so
     where = source + ": rule '" + r.id + "': ";
     warn_unknown(tbl,
                  {"id", "description", "regex", "secret_group", "keywords", "stopwords", "tags",
-                  "entropy_min", "severity"},
+                  "entropy_min", "severity", "confidence", "allowlist"},
                  where, warnings);
     r.description = get<std::string>(tbl, "description", "a string", where).value_or("");
     r.regex = get<std::string>(tbl, "regex", "a string", where).value_or("");
@@ -117,6 +128,14 @@ Rule parse_rule(const toml::table& tbl, std::size_t index, const std::string& so
     r.entropy_min = get<double>(tbl, "entropy_min", "a number", where);
     if (const auto sev = get<std::string>(tbl, "severity", "a string", where)) {
         r.severity = parse_severity(*sev, where);
+    }
+    r.confidence = get_fraction(tbl, "confidence", where).value_or(1.0);
+    if (const toml::node* node = tbl.get("allowlist")) {
+        const toml::table* allow = node->as_table();
+        if (!allow) throw ConfigError(where + "'allowlist' must be a table");
+        warn_unknown(*allow, {"paths", "regexes"}, where + "allowlist: ", warnings);
+        r.allow_paths = get_strings(*allow, "paths", where);
+        r.allow_regexes = get_strings(*allow, "regexes", where);
     }
     return r;
 }
@@ -201,6 +220,8 @@ void merge_config(Config& base, Config over) {
     override_with(base.settings.workers, over.settings.workers);
     override_with(base.settings.redact, over.settings.redact);
     override_with(base.settings.entropy, over.settings.entropy);
+    override_with(base.settings.fail_on, over.settings.fail_on);
+    override_with(base.settings.min_confidence, over.settings.min_confidence);
     override_with(base.settings.baseline, over.settings.baseline);
     append(base.settings.exclude, over.settings.exclude);
     append(base.settings.disabled_rules, over.settings.disabled_rules);

@@ -71,5 +71,5 @@ struct GitRepo {
 };
 
 inline std::string fake_aws_key(char fill) {
-    return std::string("AK") + "IA" + std::string(16, fill);
+    return std::string("AK") + "IA" + fill + "3ZK7MWX2TVB5NRJ";
 }

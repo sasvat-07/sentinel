@@ -41,7 +41,12 @@ Result<Baseline> load_baseline(const std::filesystem::path& path) {
             !is_sha256_entry(fp->get_ref<const std::string&>())) {
             return fail("entry without a valid 'sha256:' fingerprint");
         }
-        baseline.fingerprints.insert(fp->get_ref<const std::string&>().substr(kPrefix.size()));
+        const auto text = [&](const char* key) {
+            const auto it = entry.find(key);
+            return it != entry.end() && it->is_string() ? it->get<std::string>() : std::string("?");
+        };
+        baseline.entries.insert_or_assign(fp->get_ref<const std::string&>().substr(kPrefix.size()),
+                                          text("file") + " (" + text("rule_id") + ")");
     }
     return Result<Baseline>::ok(std::move(baseline));
 }
@@ -84,7 +89,19 @@ Result<void> write_baseline(const std::filesystem::path& path,
 
 std::size_t apply_baseline(std::vector<Finding>& findings, const Baseline& baseline) {
     return std::erase_if(
-        findings, [&](const Finding& f) { return baseline.fingerprints.contains(f.fingerprint); });
+        findings, [&](const Finding& f) { return baseline.entries.contains(f.fingerprint); });
+}
+
+std::vector<std::string> stale_entries(const std::vector<Finding>& findings,
+                                       const Baseline& baseline) {
+    std::set<std::string_view> present;
+    for (const auto& f : findings) present.insert(f.fingerprint);
+    std::vector<std::string> stale;
+    for (const auto& [fingerprint, label] : baseline.entries) {
+        if (!present.contains(fingerprint)) stale.push_back(label);
+    }
+    std::sort(stale.begin(), stale.end());
+    return stale;
 }
 
 }  // namespace sentinel
