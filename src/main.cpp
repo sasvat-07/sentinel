@@ -71,7 +71,12 @@ int main(int argc, char** argv) {
     scan_cmd->add_flag("--strict", strict, "Exit with code 2 on scan errors even with no findings");
     scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
 
-    CLI11_PARSE(app, argc, argv);
+    try {
+        app.parse(argc, argv);
+    } catch (const CLI::ParseError& e) {
+        // --help and --version report code 0; every usage error maps to the documented code 2.
+        return app.exit(e) == 0 ? kExitClean : kExitError;
+    }
 
     if (!*scan_cmd) {
         return kExitError;

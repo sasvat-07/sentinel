@@ -67,6 +67,21 @@ TEST_CASE("CLI exit codes, JSON output, and default redaction", "[cli]") {
         REQUIRE(doc["findings"][0]["secret"] == "AKIA****");
     }
 
+    SECTION("usage errors exit 2, help exits 0") {
+        auto bogus = sentinel::run_subprocess({bin, "scan", "--bogus"});
+        REQUIRE(bogus.has_value());
+        REQUIRE(bogus.value().exit_code == 2);
+        auto format = sentinel::run_subprocess({bin, "scan", "--format", "xml"});
+        REQUIRE(format.has_value());
+        REQUIRE(format.value().exit_code == 2);
+        auto none = sentinel::run_subprocess({bin});
+        REQUIRE(none.has_value());
+        REQUIRE(none.value().exit_code == 2);
+        auto help = sentinel::run_subprocess({bin, "scan", "--help"});
+        REQUIRE(help.has_value());
+        REQUIRE(help.value().exit_code == 0);
+    }
+
     SECTION("missing path exits 2") {
         auto res = sentinel::run_subprocess({bin, "scan", "/nonexistent_sentinel_path_xyz"});
         REQUIRE(res.has_value());
