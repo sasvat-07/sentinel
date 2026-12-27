@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
+#include "sentinel/core/config.hpp"
 #include "sentinel/core/finding.hpp"
 #include "sentinel/core/parallel.hpp"
 #include "sentinel/core/ruleset.hpp"
-#include "sentinel/detector/starter_rules.hpp"
 #include "sentinel/report/json_reporter.hpp"
 #include "sentinel/report/text_reporter.hpp"
 #include "sentinel/scanner/file_discovery.hpp"
@@ -45,6 +45,7 @@ int main(int argc, char** argv) {
     std::string format = "text";
     double max_size_mb = 10.0;
     std::vector<std::string> excludes;
+    std::string config_file;
     int workers = 0;
     bool timing = false;
     bool verbose = false;
@@ -56,15 +57,18 @@ int main(int argc, char** argv) {
     scan_cmd->add_option("--format", format, "Output format (text|json)")
         ->check(CLI::IsMember({"text", "json"}))
         ->default_val("text");
-    scan_cmd->add_option("--max-size", max_size_mb, "Maximum file size to scan in MiB")
-        ->check(CLI::PositiveNumber)
-        ->default_val(10.0);
+    auto* max_size_opt =
+        scan_cmd->add_option("--max-size", max_size_mb, "Maximum file size to scan in MiB")
+            ->check(CLI::Range(1e-6, 1048576.0))
+            ->default_val(10.0);
     scan_cmd->add_option("--exclude", excludes, "Extra glob/substring pattern to exclude");
-    scan_cmd
-        ->add_option("-j,--workers,--jobs", workers,
-                     "Worker threads (0 = automatic, honoring OMP_NUM_THREADS)")
-        ->check(CLI::NonNegativeNumber)
-        ->default_val(0);
+    scan_cmd->add_option("--config", config_file,
+                         "Config file to use instead of the repository's sentinel.toml");
+    auto* workers_opt = scan_cmd
+                            ->add_option("-j,--workers,--jobs", workers,
+                                         "Worker threads (0 = automatic, honoring OMP_NUM_THREADS)")
+                            ->check(CLI::Range(0, 256))
+                            ->default_val(0);
     scan_cmd->add_flag("--timing", timing, "Print per-stage wall-clock timing to stderr");
     scan_cmd->add_flag("--verbose", verbose, "Print effective settings and summary to stderr");
     scan_cmd->add_flag("--no-redact", no_redact, "Show raw secret values in output");
@@ -84,12 +88,35 @@ int main(int argc, char** argv) {
 
     const double total_t0 = par_now();
 
+    // Settings precedence: CLI flags, repository config, user config, built-in defaults.
+    std::error_code ec;
+    if (!std::filesystem::exists(target_path, ec)) {
+        std::cerr << "error: path does not exist: " << target_path << "\n";
+        return kExitError;
+    }
+    const std::filesystem::path target(target_path);
+    const auto repo_root = sentinel::find_repo_root(target);
+    const auto config_dir = repo_root.value_or(
+        std::filesystem::is_directory(target, ec) ? target : target.parent_path());
+    auto config_res = sentinel::load_effective_config(config_dir, config_file);
+    if (!config_res) {
+        std::cerr << "error: " << config_res.error().message << "\n";
+        return kExitError;
+    }
+    sentinel::Config config = std::move(config_res.value());
+    for (const auto& w : config.warnings) std::cerr << "warning: " << w << "\n";
+    const sentinel::Settings& settings = config.settings;
+
+    if (max_size_opt->count() == 0) max_size_mb = settings.max_file_size_mb.value_or(max_size_mb);
+    if (workers_opt->count() == 0) workers = settings.workers.value_or(workers);
+
     sentinel::ScanOptions opt;
     opt.max_bytes = static_cast<std::uint64_t>(max_size_mb * 1024.0 * 1024.0);
-    opt.extra_excludes = std::move(excludes);
+    opt.extra_excludes = settings.exclude;
+    opt.extra_excludes.insert(opt.extra_excludes.end(), excludes.begin(), excludes.end());
     opt.workers = workers;
     opt.strict = strict;
-    opt.enable_entropy_pass = !no_entropy;
+    opt.enable_entropy_pass = !no_entropy && settings.entropy.value_or(true);
 
     const int effective_workers = sentinel::resolve_workers(opt.workers);
     if (verbose) {
@@ -99,18 +126,18 @@ int main(int argc, char** argv) {
                   << " effective_workers=" << effective_workers << "\n";
     }
 
-    // Compile starter RuleSet once before scanning (immutable thereafter).
+    // Compile the RuleSet once before scanning (immutable thereafter).
     auto ruleset_res =
-        sentinel::RuleSet::compile(sentinel::starter_rules(), sentinel::default_allowlist());
+        sentinel::RuleSet::compile(std::move(config.rules), std::move(config.allowlist));
     if (!ruleset_res) {
-        std::cerr << "error: failed to compile ruleset: " << ruleset_res.error().message << "\n";
+        std::cerr << "error: " << ruleset_res.error().message << "\n";
         return kExitError;
     }
     const sentinel::RuleSet rules = std::move(ruleset_res.value());
 
     // Stage A: Discover & filter.
     const double discover_t0 = par_now();
-    auto disc_res = sentinel::discover_files(std::filesystem::path(target_path), opt);
+    auto disc_res = sentinel::discover_files(target, opt);
     const double discover_s = par_now() - discover_t0;
     if (!disc_res) {
         std::cerr << "error: " << disc_res.error().message << "\n";
@@ -134,7 +161,7 @@ int main(int argc, char** argv) {
     // Stage D: Report.
     const double report_t0 = par_now();
     sentinel::ReportOptions rep_opt;
-    rep_opt.redact = !no_redact;
+    rep_opt.redact = !no_redact && settings.redact.value_or(true);
     rep_opt.include_timings = timing;
     if (format == "json") {
         sentinel::write_json_report(std::cout, result, rep_opt);

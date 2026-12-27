@@ -1,0 +1,31 @@
+# Built-in rules and allowlist, embedded into the binary at build time.
+# Same format as a user's sentinel.toml. See docs/configuration.md.
+
+[[rules]]
+id = "aws-access-key-id"
+description = "AWS access key ID"
+regex = '''\b((?:AKIA|ASIA)[A-Z0-9]{16})\b'''
+secret_group = 1
+keywords = ["akia", "asia"]
+tags = ["cloud", "aws"]
+severity = "critical"
+
+[[rules]]
+id = "github-token"
+description = "GitHub personal access or OAuth token"
+regex = '''\b((?:gh[pousr]_[A-Za-z0-9]{36})|(?:github_pat_[A-Za-z0-9_]{22,255}))\b'''
+secret_group = 1
+keywords = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]
+tags = ["vcs", "github"]
+severity = "critical"
+
+[[rules]]
+id = "pem-private-key"
+description = "PEM-encoded private key header"
+regex = '''-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----'''
+keywords = ["private key"]
+tags = ["crypto", "key"]
+severity = "critical"
+
+[allowlist]
+stopwords = ["changeme", "your-key", "your_api_key", "replace-me"]

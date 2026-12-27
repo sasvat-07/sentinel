@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -26,6 +27,9 @@ bool buffer_looks_binary(std::string_view content);
 
 // Check whether a path looks binary (known extension or NUL byte in first 8 KiB).
 bool file_looks_binary(const std::filesystem::path& path);
+
+// Root of the git work tree containing `path` (a file or directory), or nullopt.
+std::optional<std::filesystem::path> find_repo_root(const std::filesystem::path& path);
 
 // Discover scannable files under target_path (directory or single file).
 // Uses `git ls-files -z --cached --others --exclude-standard` inside git repos,

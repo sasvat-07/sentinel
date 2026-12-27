@@ -404,6 +404,17 @@ bool file_looks_binary(const std::filesystem::path& path) {
     return buffer_looks_binary(std::string_view(probe.data(), got));
 }
 
+std::optional<std::filesystem::path> find_repo_root(const std::filesystem::path& path) {
+    std::error_code ec;
+    const auto dir = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
+    auto res = run_subprocess({"git", "rev-parse", "--show-toplevel"}, dir);
+    if (!res || res.value().exit_code != 0) return std::nullopt;
+    std::string root = std::move(res.value().stdout_data);
+    if (!root.empty() && root.back() == '\n') root.pop_back();
+    if (root.empty()) return std::nullopt;
+    return std::filesystem::path(root);
+}
+
 Result<DiscoveryResult> discover_files(const std::filesystem::path& target_path,
                                        const ScanOptions& opt) {
     std::error_code ec;
