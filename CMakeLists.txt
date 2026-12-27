@@ -93,6 +93,7 @@ add_library(
     src/core/sha256.cpp
     src/core/ruleset.cpp
     src/core/config.cpp
+    src/core/baseline.cpp
     ${PROJECT_BINARY_DIR}/embedded_rules.cpp
     src/detector/entropy.cpp
     src/detector/line_splitter.cpp
@@ -171,6 +172,7 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_thread_safety.cpp
         tests/test_parallel_scan.cpp
         tests/test_config.cpp
+        tests/test_baseline.cpp
         tests/test_cli.cpp
     )
 

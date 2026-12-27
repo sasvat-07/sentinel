@@ -39,9 +39,13 @@ void write_json_report(std::ostream& out, const ScanResult& result, const Report
     doc["errors"] = std::move(errors_json);
 
     doc["stats"] = {
-        {"files_discovered", result.files_discovered}, {"files_scanned", result.files_scanned},
-        {"files_skipped", result.files_skipped},       {"bytes_scanned", result.bytes_scanned},
-        {"findings_count", result.findings.size()},    {"errors_count", result.errors.size()},
+        {"files_discovered", result.files_discovered},
+        {"files_scanned", result.files_scanned},
+        {"files_skipped", result.files_skipped},
+        {"bytes_scanned", result.bytes_scanned},
+        {"findings_count", result.findings.size()},
+        {"errors_count", result.errors.size()},
+        {"baseline_suppressed", result.baseline_suppressed},
     };
 
     if (opt.include_timings) {

@@ -104,6 +104,10 @@ TEST_CASE("Entropy pass flags high-entropy hex and base64 literals", "[detection
     REQUIRE(hex_findings.size() == 1);
     REQUIRE(hex_findings[0].rule_id == "generic-high-entropy-hex");
 
+    // A labeled digest is not a secret
+    const std::string digest = R"(img = "sha256:0123456789abcdef0123456789abcdef")";
+    REQUIRE(sentinel::scan_buffer("a.py", digest, rs.value(), opt).empty());
+
     // Low-entropy repeated literal should NOT be flagged
     const std::string low_line = R"(key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")";
     REQUIRE(sentinel::scan_buffer("a.py", low_line, rs.value(), opt).empty());

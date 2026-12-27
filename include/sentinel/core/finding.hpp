@@ -95,6 +95,7 @@ struct ScanResult {
     std::uint64_t files_scanned = 0;
     std::uint64_t files_skipped = 0;
     std::uint64_t bytes_scanned = 0;
+    std::uint64_t baseline_suppressed = 0;
     bool interrupted = false;
     StageTimings timings;
 };

@@ -4,9 +4,11 @@
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "sentinel/core/baseline.hpp"
 #include "sentinel/core/config.hpp"
 #include "sentinel/core/finding.hpp"
 #include "sentinel/core/parallel.hpp"
@@ -46,6 +48,8 @@ int main(int argc, char** argv) {
     double max_size_mb = 10.0;
     std::vector<std::string> excludes;
     std::string config_file;
+    std::string baseline_file;
+    std::string baseline_write_file;
     int workers = 0;
     bool timing = false;
     bool verbose = false;
@@ -64,6 +68,9 @@ int main(int argc, char** argv) {
     scan_cmd->add_option("--exclude", excludes, "Extra glob/substring pattern to exclude");
     scan_cmd->add_option("--config", config_file,
                          "Config file to use instead of the repository's sentinel.toml");
+    scan_cmd->add_option("--baseline", baseline_file, "Ignore findings listed in this baseline");
+    scan_cmd->add_option("--baseline-write", baseline_write_file,
+                         "Write all current findings to a baseline (hashes only) and exit 0");
     auto* workers_opt = scan_cmd
                             ->add_option("-j,--workers,--jobs", workers,
                                          "Worker threads (0 = automatic, honoring OMP_NUM_THREADS)")
@@ -126,6 +133,21 @@ int main(int argc, char** argv) {
                   << " effective_workers=" << effective_workers << "\n";
     }
 
+    // Load the baseline up front so a bad one fails before the scan. --baseline-write records
+    // everything found, so it ignores any existing baseline.
+    std::optional<sentinel::Baseline> baseline;
+    const std::filesystem::path baseline_path =
+        baseline_file.empty() ? settings.baseline.value_or(std::filesystem::path())
+                              : std::filesystem::path(baseline_file);
+    if (!baseline_path.empty() && baseline_write_file.empty()) {
+        auto res = sentinel::load_baseline(baseline_path);
+        if (!res) {
+            std::cerr << "error: " << res.error().message << "\n";
+            return kExitError;
+        }
+        baseline = std::move(res.value());
+    }
+
     // Compile the RuleSet once before scanning (immutable thereafter).
     auto ruleset_res =
         sentinel::RuleSet::compile(std::move(config.rules), std::move(config.allowlist));
@@ -156,6 +178,24 @@ int main(int argc, char** argv) {
     // Emit non-fatal scan warnings to stderr (never containing secrets).
     for (const auto& err : result.errors) {
         std::cerr << "warning: " << err.file << ": " << err.message << "\n";
+    }
+
+    if (!baseline_write_file.empty()) {
+        if (result.interrupted) {
+            std::cerr << "error: scan interrupted; baseline not written\n";
+            return kExitInterrupted;
+        }
+        const auto res = sentinel::write_baseline(baseline_write_file, result.findings);
+        if (!res) {
+            std::cerr << "error: " << res.error().message << "\n";
+            return kExitError;
+        }
+        std::cerr << "Wrote " << result.findings.size() << " finding(s) to " << baseline_write_file
+                  << "\n";
+        return kExitClean;
+    }
+    if (baseline) {
+        result.baseline_suppressed = sentinel::apply_baseline(result.findings, *baseline);
     }
 
     // Stage D: Report.

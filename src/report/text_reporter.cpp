@@ -9,7 +9,11 @@ namespace sentinel {
 
 void write_text_report(std::ostream& out, const ScanResult& result, const ReportOptions& opt) {
     if (result.findings.empty()) {
-        out << "No secrets found (" << result.files_scanned << " files scanned).\n";
+        out << "No secrets found (" << result.files_scanned << " files scanned";
+        if (result.baseline_suppressed > 0) {
+            out << ", " << result.baseline_suppressed << " known finding(s) in baseline";
+        }
+        out << ").\n";
         return;
     }
 
@@ -23,6 +27,9 @@ void write_text_report(std::ostream& out, const ScanResult& result, const Report
     }
     out << "\nFound " << result.findings.size() << " secret(s) across " << result.files_scanned
         << " scanned file(s).\n";
+    if (result.baseline_suppressed > 0) {
+        out << result.baseline_suppressed << " known finding(s) hidden by the baseline.\n";
+    }
 }
 
 std::string format_text_report(const ScanResult& result, const ReportOptions& opt) {
