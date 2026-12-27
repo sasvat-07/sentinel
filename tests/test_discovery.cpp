@@ -11,6 +11,7 @@
 
 #include "sentinel/git/subprocess.hpp"
 #include "sentinel/scanner/file_discovery.hpp"
+#include "sentinel/scanner/parallel_scan.hpp"
 
 namespace {
 
@@ -79,7 +80,14 @@ TEST_CASE("Discovery handles nested ignores, symlinks, binaries, and size cap", 
 
     const auto paths = display_paths(res.value());
     REQUIRE(paths == std::vector<std::string>{".sentinelignore", "keep.cpp", "sub/.sentinelignore",
-                                              "sub/ok.py"});
+                                              "sub/nul.dat", "sub/ok.py"});
+
+    // Content is only looked at by the scan stage, which skips the file with a NUL byte.
+    auto rules = sentinel::RuleSet::compile({});
+    const auto scanned =
+        sentinel::scan_files(res.value().tasks, rules.value(), opt, sentinel::StopFlag{});
+    REQUIRE(scanned.files_scanned == 4);
+    REQUIRE(scanned.files_skipped == 1);
 }
 
 TEST_CASE("Discovery handles empty and unreadable directories", "[discovery]") {

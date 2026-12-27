@@ -1,0 +1,46 @@
+name: Fuzzing
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  pull_request:  # a short run, to keep the targets building
+    paths: ["fuzz/**", ".github/workflows/nightly-fuzz.yml", "CMakePresets.json"]
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: fuzz_${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: scan, seeds: rules/tests }
+          - { target: config, seeds: rules }
+          - { target: diff, seeds: "" }
+          - { target: lines, seeds: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build clang-18 libclang-rt-18-dev
+      - name: Build
+        run: |
+          cmake --preset fuzz -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          cmake --build --preset fuzz --target fuzz_${{ matrix.target }}
+      - name: Fuzz (10 minutes, or 1 on pull requests)
+        run: |
+          mkdir -p corpus crashes
+          build/fuzz/fuzz_${{ matrix.target }} -max_total_time=${{ github.event_name == 'pull_request' && 60 || 600 }} -timeout=10 -max_len=4096 \
+            -artifact_prefix=crashes/ corpus ${{ matrix.seeds }}
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-${{ matrix.target }}
+          path: crashes/

@@ -68,6 +68,35 @@
         "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
       }
+    },
+    {
+      "name": "fuzz",
+      "displayName": "libFuzzer targets with ASan + UBSan (Clang)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/fuzz",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "SENTINEL_OPENMP": "OFF",
+        "SENTINEL_BUILD_TESTS": "OFF",
+        "SENTINEL_BUILD_FUZZERS": "ON",
+        "SENTINEL_ENABLE_PCRE2_JIT": "OFF",
+        "CMAKE_C_FLAGS": "-fsanitize=address,undefined,fuzzer-no-link -fno-sanitize-recover=undefined -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined,fuzzer-no-link -fno-sanitize-recover=undefined -fno-omit-frame-pointer"
+      }
+    },
+    {
+      "name": "coverage",
+      "displayName": "Line coverage (gcov)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/coverage",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SENTINEL_OPENMP": "ON",
+        "SENTINEL_BUILD_TESTS": "ON",
+        "CMAKE_CXX_FLAGS": "--coverage -fprofile-update=atomic"
+      }
     }
   ],
   "buildPresets": [
@@ -75,9 +104,17 @@
     { "name": "release", "configurePreset": "release" },
     { "name": "serial", "configurePreset": "serial" },
     { "name": "asan-ubsan", "configurePreset": "asan-ubsan" },
-    { "name": "tsan", "configurePreset": "tsan" }
+    { "name": "tsan", "configurePreset": "tsan" },
+    { "name": "fuzz", "configurePreset": "fuzz" },
+    { "name": "coverage", "configurePreset": "coverage" }
   ],
   "testPresets": [
+    {
+      "name": "coverage",
+      "configurePreset": "coverage",
+      "output": { "outputOnFailure": true },
+      "environment": { "OMP_NUM_THREADS": "4" }
+    },
     {
       "name": "debug",
       "configurePreset": "debug",

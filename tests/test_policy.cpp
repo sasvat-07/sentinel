@@ -111,3 +111,12 @@ TEST_CASE("rules lint", "[rules][cli]") {
         REQUIRE(res.stderr_data.find(expected) != std::string::npos);
     }
 }
+
+TEST_CASE("Scanning a directory Git ignores is not silently clean", "[discovery][cli]") {
+    const GitRepo repo("ignored");
+    repo.write(".gitignore", "out/\n");
+    repo.write("out/a.py", "k = \"" + fake_aws_key('K') + "\"\n");
+    const auto res = repo.run({SENTINEL_BINARY_PATH, "scan", "out"});
+    REQUIRE(res.exit_code == 0);
+    REQUIRE(res.stderr_data.find("nothing to scan") != std::string::npos);
+}

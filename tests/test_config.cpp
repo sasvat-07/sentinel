@@ -69,6 +69,14 @@ paths = ['^vendor/']
     require_error("[settings\n", "t.toml:1");
 }
 
+TEST_CASE("Malformed table headers are errors, not crashes", "[config]") {
+    // toml++ 3.4.0 had undefined behaviour for these and for some non-ASCII characters.
+    for (const char* bad : {"[>", "[[>", "[ >]", "[=", "[|]", "[]", "\xef\xb3\xbf"}) {
+        INFO(bad);
+        REQUIRE_FALSE(sentinel::parse_config(bad, "t").has_value());
+    }
+}
+
 TEST_CASE("Later config layers override earlier ones", "[config]") {
     auto base = parse_config(
         "[settings]\nworkers=1\nredact=true\nexclude=['a']\n[[rules]]\nid='r'\nregex='old'\n", "a");

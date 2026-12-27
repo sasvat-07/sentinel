@@ -11,15 +11,15 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "sentinel/git/subprocess.hpp"
 
 namespace sentinel {
 namespace {
-
-constexpr std::size_t kBinaryProbeBytes = 8192;
 
 std::string to_lower_copy(std::string_view s) {
     std::string out;
@@ -42,12 +42,13 @@ bool is_builtin_excluded_dir(std::string_view name) {
 
 std::string normalize_display_path(const std::filesystem::path& root,
                                    const std::filesystem::path& full) {
-    std::error_code ec;
-    const auto rel = std::filesystem::relative(full, root, ec);
-    if (!ec && !rel.empty()) {
-        return rel.generic_string();
-    }
-    return full.generic_string();
+    // Every path is built by appending to `root`, so no file system access is needed.
+    std::string_view rel = full.native();
+    const std::string_view base = root.native();
+    if (!rel.starts_with(base)) return full.generic_string();
+    rel.remove_prefix(base.size());
+    while (rel.starts_with('/')) rel.remove_prefix(1);
+    return rel.empty() ? "." : std::string(rel);
 }
 
 // Minimal glob matcher supporting '*', '?', and literal characters.
@@ -124,11 +125,9 @@ bool is_ignored_by_rules(const std::vector<IgnoreRule>& rules, const std::filesy
     bool ignored = false;
     for (const auto& r : rules) {
         if (r.dir_only && !is_dir) continue;
-        std::error_code ec;
-        const auto rel = std::filesystem::relative(path, r.base_dir, ec);
-        if (ec) continue;
-        const std::string rel_str = rel.generic_string();
-        if (rel_str.empty() || rel_str.rfind("..", 0) == 0) continue;
+        // Rules only apply below the directory of their file, and the walk drops them on leaving
+        // it.
+        const std::string rel_str = normalize_display_path(r.base_dir, path);
 
         bool matched = false;
         if (r.anchored) {
@@ -156,45 +155,26 @@ bool matches_extra_exclude(std::string_view rel_path, std::string_view filename,
     return false;
 }
 
-bool try_stat_regular_size(const std::filesystem::path& p, bool follow_symlinks,
-                           std::uint64_t& out_size, bool& out_is_symlink, bool& out_is_reg,
-                           std::string& out_err) {
-    struct stat st{};
-    const int rc = follow_symlinks ? ::stat(p.c_str(), &st) : ::lstat(p.c_str(), &st);
-    if (rc != 0) {
-        char buf[128]{};
-#if (_POSIX_C_SOURCE >= 200112L) && !defined(_GNU_SOURCE)
-        out_err = (::strerror_r(errno, buf, sizeof(buf)) == 0) ? buf : "stat failed";
-#else
-        out_err = ::strerror_r(errno, buf, sizeof(buf));
-#endif
-        return false;
-    }
-    out_is_symlink = S_ISLNK(st.st_mode);
-    out_is_reg = S_ISREG(st.st_mode);
-    out_size = static_cast<std::uint64_t>(st.st_size);
-    return true;
+// lstat, or stat when following symlinks. Records an error and returns false on failure.
+bool stat_path(const std::filesystem::path& path, const std::string& display_path,
+               const ScanOptions& opt, struct stat& st, DiscoveryResult& result) {
+    const int rc = opt.follow_symlinks ? ::stat(path.c_str(), &st) : ::lstat(path.c_str(), &st);
+    if (rc == 0) return true;
+    result.errors.push_back(
+        {display_path, "stat failed: " + std::generic_category().message(errno)});
+    return false;
 }
 
-void consider_candidate(const std::filesystem::path& full_path, const std::string& display_path,
-                        const ScanOptions& opt, DiscoveryResult& result) {
-    std::uint64_t size = 0;
-    bool is_symlink = false;
-    bool is_reg = false;
-    std::string stat_err;
-    if (!try_stat_regular_size(full_path, opt.follow_symlinks, size, is_symlink, is_reg,
-                               stat_err)) {
-        result.errors.push_back({display_path, "stat failed: " + stat_err});
-        return;
-    }
-
-    if (is_symlink && !opt.follow_symlinks) {
+void consider_candidate(std::filesystem::path full_path, std::string display_path,
+                        const struct stat& st, const ScanOptions& opt, DiscoveryResult& result) {
+    if (S_ISLNK(st.st_mode)) {
         ++result.files_skipped;
         return;
     }
-    if (!is_reg) {
+    if (!S_ISREG(st.st_mode)) {
         return;
     }
+    const auto size = static_cast<std::uint64_t>(st.st_size);
 
     ++result.files_discovered;
 
@@ -211,21 +191,12 @@ void consider_candidate(const std::filesystem::path& full_path, const std::strin
         return;
     }
 
-    // Check first 8 KiB for NUL byte; record unreadable files as ScanError.
-    std::ifstream in(full_path, std::ios::binary);
-    if (!in.is_open()) {
-        result.errors.push_back({display_path, "permission denied or unable to open file"});
-        return;
-    }
-    std::array<char, kBinaryProbeBytes> probe{};
-    in.read(probe.data(), static_cast<std::streamsize>(probe.size()));
-    const auto got = static_cast<std::size_t>(in.gcount());
-    if (buffer_looks_binary(std::string_view(probe.data(), got))) {
-        ++result.files_skipped;
-        return;
-    }
-
-    result.tasks.push_back(FileTask{full_path, display_path, size});
+    // Unreadable and binary files are detected when the scan stage reads them, in parallel.
+    FileTask task;
+    task.path = std::move(full_path);
+    task.display_path = std::move(display_path);
+    task.size = size;
+    result.tasks.push_back(std::move(task));
 }
 
 // Path of `dir` relative to its repository root ("" at the root, otherwise ending in '/'), or
@@ -260,8 +231,12 @@ bool try_git_discover(const std::filesystem::path& target_dir, const ScanOptions
         const std::size_t len = (end == std::string::npos) ? (data.size() - start) : (end - start);
         if (len > 0) {
             const std::string rel = data.substr(start, len);
-            const auto full = target_dir / rel;
-            consider_candidate(full, *prefix + rel, opt, result);
+            auto full = target_dir / rel;
+            auto display = *prefix + rel;
+            struct stat st{};
+            if (stat_path(full, display, opt, st, result)) {
+                consider_candidate(std::move(full), std::move(display), st, opt, result);
+            }
         }
         if (end == std::string::npos) break;
         start = end + 1;
@@ -285,38 +260,25 @@ void walk_dir(const std::filesystem::path& root, const std::filesystem::path& di
         return;
     }
 
-    std::vector<std::filesystem::path> entries;
-    for (const auto& entry : it) {
-        entries.push_back(entry.path());
-    }
-    std::sort(entries.begin(), entries.end());
+    std::vector<std::string> names;
+    for (const auto& entry : it) names.push_back(entry.path().filename().string());
+    std::sort(names.begin(), names.end());
 
-    for (const auto& p : entries) {
+    for (const auto& name : names) {
+        auto p = dir / name;
+        auto disp = normalize_display_path(root, p);
         struct stat st{};
-        const int rc = opt.follow_symlinks ? ::stat(p.c_str(), &st) : ::lstat(p.c_str(), &st);
-        if (rc != 0) {
-            result.errors.push_back({normalize_display_path(root, p), "stat failed"});
-            continue;
-        }
-        if (S_ISLNK(st.st_mode) && !opt.follow_symlinks) {
-            ++result.files_skipped;
-            continue;
-        }
+        if (!stat_path(p, disp, opt, st, result)) continue;
 
-        const std::string fname = p.filename().string();
         if (S_ISDIR(st.st_mode)) {
-            if (is_builtin_excluded_dir(fname)) continue;
+            if (is_builtin_excluded_dir(name)) continue;
             if (is_ignored_by_rules(ignore_rules, p, true)) continue;
-            const std::string disp = normalize_display_path(root, p);
-            if (matches_extra_exclude(disp, fname, opt.extra_excludes)) continue;
+            if (matches_extra_exclude(disp, name, opt.extra_excludes)) continue;
             walk_dir(root, p, opt, ignore_rules, result);
-        } else if (S_ISREG(st.st_mode)) {
-            if (is_ignored_by_rules(ignore_rules, p, false)) {
-                ++result.files_skipped;
-                continue;
-            }
-            const std::string disp = normalize_display_path(root, p);
-            consider_candidate(p, disp, opt, result);
+        } else if (S_ISREG(st.st_mode) && is_ignored_by_rules(ignore_rules, p, false)) {
+            ++result.files_skipped;
+        } else {
+            consider_candidate(std::move(p), std::move(disp), st, opt, result);
         }
     }
 
@@ -398,16 +360,6 @@ bool buffer_looks_binary(std::string_view content) {
     return std::memchr(content.data(), '\0', n) != nullptr;
 }
 
-bool file_looks_binary(const std::filesystem::path& path) {
-    if (has_binary_extension(path.string())) return true;
-    std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) return false;
-    std::array<char, kBinaryProbeBytes> probe{};
-    in.read(probe.data(), static_cast<std::streamsize>(probe.size()));
-    const auto got = static_cast<std::size_t>(in.gcount());
-    return buffer_looks_binary(std::string_view(probe.data(), got));
-}
-
 std::optional<std::filesystem::path> find_repo_root(const std::filesystem::path& path) {
     std::error_code ec;
     const auto dir = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
@@ -429,8 +381,11 @@ Result<DiscoveryResult> discover_files(const std::filesystem::path& target_path,
     DiscoveryResult result;
     if (std::filesystem::is_regular_file(target_path, ec)) {
         const auto prefix = git_prefix(target_path.parent_path());
-        consider_candidate(target_path, prefix.value_or("") + target_path.filename().string(), opt,
-                           result);
+        auto display = prefix.value_or("") + target_path.filename().string();
+        struct stat st{};
+        if (stat_path(target_path, display, opt, st, result)) {
+            consider_candidate(target_path, std::move(display), st, opt, result);
+        }
         return Result<DiscoveryResult>::ok(std::move(result));
     }
 
@@ -441,6 +396,10 @@ Result<DiscoveryResult> discover_files(const std::filesystem::path& target_path,
 
     // Prefer git ls-files when inside a git repository.
     if (try_git_discover(target_path, opt, result)) {
+        if (result.files_discovered == 0) {
+            result.notes.push_back(target_path.string() +
+                                   ": nothing to scan; Git tracks no files here, or ignores them");
+        }
         return Result<DiscoveryResult>::ok(std::move(result));
     }
 
