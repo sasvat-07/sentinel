@@ -11,6 +11,8 @@
 
 namespace sentinel {
 
+inline constexpr std::size_t kBinaryProbeBytes = 8192;
+
 struct DiscoveryResult {
     std::vector<FileTask> tasks;
     std::vector<ScanError> errors;
@@ -28,9 +30,6 @@ bool is_path_excluded(std::string_view display_path, const ScanOptions& opt);
 
 // Check whether the first 8 KiB of a buffer contain a NUL byte.
 bool buffer_looks_binary(std::string_view content);
-
-// Check whether a path looks binary (known extension or NUL byte in first 8 KiB).
-bool file_looks_binary(const std::filesystem::path& path);
 
 // Root of the git work tree containing `path` (a file or directory), or nullopt.
 std::optional<std::filesystem::path> find_repo_root(const std::filesystem::path& path);

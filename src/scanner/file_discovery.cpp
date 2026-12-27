@@ -19,8 +19,6 @@
 namespace sentinel {
 namespace {
 
-constexpr std::size_t kBinaryProbeBytes = 8192;
-
 std::string to_lower_copy(std::string_view s) {
     std::string out;
     out.reserve(s.size());
@@ -125,7 +123,8 @@ bool is_ignored_by_rules(const std::vector<IgnoreRule>& rules, const std::filesy
     bool ignored = false;
     for (const auto& r : rules) {
         if (r.dir_only && !is_dir) continue;
-        // Rules only apply below the directory of their file, and the walk drops them on leaving it.
+        // Rules only apply below the directory of their file, and the walk drops them on leaving
+        // it.
         const std::string rel_str = normalize_display_path(r.base_dir, path);
 
         bool matched = false;
@@ -209,20 +208,7 @@ void consider_candidate(const std::filesystem::path& full_path, const std::strin
         return;
     }
 
-    // Check first 8 KiB for NUL byte; record unreadable files as ScanError.
-    std::ifstream in(full_path, std::ios::binary);
-    if (!in.is_open()) {
-        result.errors.push_back({display_path, "permission denied or unable to open file"});
-        return;
-    }
-    std::array<char, kBinaryProbeBytes> probe{};
-    in.read(probe.data(), static_cast<std::streamsize>(probe.size()));
-    const auto got = static_cast<std::size_t>(in.gcount());
-    if (buffer_looks_binary(std::string_view(probe.data(), got))) {
-        ++result.files_skipped;
-        return;
-    }
-
+    // Unreadable and binary files are detected when the scan stage reads them, in parallel.
     result.tasks.push_back(FileTask{full_path, display_path, size});
 }
 
@@ -394,16 +380,6 @@ bool is_path_excluded(std::string_view display_path, const ScanOptions& opt) {
 bool buffer_looks_binary(std::string_view content) {
     const std::size_t n = std::min(content.size(), kBinaryProbeBytes);
     return std::memchr(content.data(), '\0', n) != nullptr;
-}
-
-bool file_looks_binary(const std::filesystem::path& path) {
-    if (has_binary_extension(path.string())) return true;
-    std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) return false;
-    std::array<char, kBinaryProbeBytes> probe{};
-    in.read(probe.data(), static_cast<std::streamsize>(probe.size()));
-    const auto got = static_cast<std::size_t>(in.gcount());
-    return buffer_looks_binary(std::string_view(probe.data(), got));
 }
 
 std::optional<std::filesystem::path> find_repo_root(const std::filesystem::path& path) {
