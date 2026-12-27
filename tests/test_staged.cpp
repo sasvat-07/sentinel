@@ -32,7 +32,8 @@ TEST_CASE("Diff parser maps added lines", "[staged]") {
     REQUIRE(s[1].added[0].first == 2);
 
     for (const char* bad :
-         {"@@ -1 +1 @@\n", "diff --git a b\n@@ -1 +x @@\n", "diff --git a b\n@@ -1 +1 @@\n+a\n",
+         {"diff --git a/a b/a\n@@ -0,0 +0,1 @@\n+x\n", "@@ -1 +1 @@\n",
+          "diff --git a b\n@@ -1 +x @@\n", "diff --git a b\n@@ -1 +1 @@\n+a\n",
           "diff --git a b\n@@ -0,0 +1 @@\n?\n", "diff --git a b\n@@ -1 +1,99999999999 @@\n",
           "diff --git a b\n@@ -1 +4294967295,9 @@\n", "diff --git a b\nindex zzz\n"}) {
         INFO(bad);

@@ -15,6 +15,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(SENTINEL_OPENMP "Enable OpenMP parallel execution support" ON)
 option(SENTINEL_BUILD_TESTS "Build Sentinel unit and integration tests" ON)
 option(SENTINEL_WERROR "Treat compiler warnings as errors" OFF)
+option(SENTINEL_BUILD_FUZZERS "Build libFuzzer targets (requires Clang)" OFF)
+option(SENTINEL_BUILD_BENCHMARKS "Build benchmark programs" OFF)
 option(SENTINEL_ENABLE_PCRE2_JIT "Enable PCRE2 JIT compilation" ON)
 
 # --- Dependencies (FetchContent, pinned) ---
@@ -33,7 +35,7 @@ FetchContent_Declare(
 FetchContent_Declare(
     tomlplusplus
     GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
-    GIT_TAG v3.4.0
+    GIT_TAG v3.5.2
     GIT_SHALLOW TRUE
     SYSTEM
 )
@@ -151,6 +153,18 @@ target_link_libraries(
 )
 
 install(TARGETS sentinel RUNTIME DESTINATION bin)
+
+# --- Fuzzing ---
+if(SENTINEL_BUILD_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "SENTINEL_BUILD_FUZZERS needs Clang (libFuzzer)")
+    endif()
+    foreach(target IN ITEMS scan config diff lines)
+        add_executable(fuzz_${target} fuzz/fuzz_${target}.cpp)
+        target_link_libraries(fuzz_${target} PRIVATE sentinel_core sentinel_warnings)
+        target_link_options(fuzz_${target} PRIVATE -fsanitize=fuzzer)
+    endforeach()
+endif()
 
 # --- Tests ---
 if(SENTINEL_BUILD_TESTS)

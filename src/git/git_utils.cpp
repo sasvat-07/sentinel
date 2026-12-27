@@ -256,7 +256,7 @@ Result<std::vector<DiffSection>> parse_unified_diff(std::string_view diff) {
             }
             line.remove_prefix(2);
             if (!parse_range(line, new_line, new_left) || !line.starts_with(" @@") ||
-                new_left > UINT32_MAX - new_line) {
+                new_left > UINT32_MAX - new_line || (new_line == 0 && new_left > 0)) {
                 return R::err("malformed diff hunk header");
             }
         }
