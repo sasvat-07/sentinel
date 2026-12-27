@@ -1,0 +1,10 @@
+// Generated from rules/default.toml by CMake. Do not edit.
+#include "sentinel/core/config.hpp"
+
+namespace sentinel {
+
+std::string_view embedded_default_config() {
+    return R"SENTINEL_TOML(@SENTINEL_DEFAULT_TOML@)SENTINEL_TOML";
+}
+
+}  // namespace sentinel

@@ -198,8 +198,7 @@ void consider_candidate(const std::filesystem::path& full_path, const std::strin
 
     ++result.files_discovered;
 
-    const std::string fname = full_path.filename().string();
-    if (matches_extra_exclude(display_path, fname, opt.extra_excludes)) {
+    if (is_path_excluded(display_path, opt)) {
         ++result.files_skipped;
         return;
     }
@@ -389,6 +388,11 @@ bool has_binary_extension(std::string_view path) {
     return kBinaryExts.find(ext) != kBinaryExts.end();
 }
 
+bool is_path_excluded(std::string_view display_path, const ScanOptions& opt) {
+    const auto name = display_path.substr(display_path.find_last_of('/') + 1);
+    return matches_extra_exclude(display_path, name, opt.extra_excludes);
+}
+
 bool buffer_looks_binary(std::string_view content) {
     const std::size_t n = std::min(content.size(), kBinaryProbeBytes);
     return std::memchr(content.data(), '\0', n) != nullptr;
@@ -402,6 +406,17 @@ bool file_looks_binary(const std::filesystem::path& path) {
     in.read(probe.data(), static_cast<std::streamsize>(probe.size()));
     const auto got = static_cast<std::size_t>(in.gcount());
     return buffer_looks_binary(std::string_view(probe.data(), got));
+}
+
+std::optional<std::filesystem::path> find_repo_root(const std::filesystem::path& path) {
+    std::error_code ec;
+    const auto dir = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
+    auto res = run_subprocess({"git", "rev-parse", "--show-toplevel"}, dir);
+    if (!res || res.value().exit_code != 0) return std::nullopt;
+    std::string root = std::move(res.value().stdout_data);
+    if (!root.empty() && root.back() == '\n') root.pop_back();
+    if (root.empty()) return std::nullopt;
+    return std::filesystem::path(root);
 }
 
 Result<DiscoveryResult> discover_files(const std::filesystem::path& target_path,

@@ -55,10 +55,19 @@ struct ScanError {
     std::string message;
 };
 
+// Inclusive, 1-based.
+struct LineRange {
+    std::uint32_t first = 0;
+    std::uint32_t last = 0;
+};
+
 struct FileTask {
     std::filesystem::path path;  // filesystem path to open
     std::string display_path;    // normalized relative path for reporting/fingerprints
     std::uint64_t size = 0;
+    std::optional<std::string> content = std::nullopt;  // scanned instead of reading `path`
+    // Report only findings on these lines (sorted). Unset means the whole file.
+    std::optional<std::vector<LineRange>> only_lines = std::nullopt;
 };
 
 struct ScanOptions {
@@ -69,8 +78,8 @@ struct ScanOptions {
     double entropy_base64_threshold = 4.5;
     double entropy_hex_threshold = 3.0;
     bool enable_entropy_pass = true;
-    int workers = 0;               // 0 = auto (stored for Phase 2; serial in Phase 1)
-    long parallel_min_files = 16;  // Phase 2 OpenMP if-clause threshold
+    int workers = 0;               // 0 = automatic
+    long parallel_min_files = 16;  // scans of this many files or fewer stay serial
     bool follow_symlinks = false;
     bool strict = false;  // Exit 2 on scan errors even with no findings
     std::vector<std::string> extra_excludes;
@@ -82,7 +91,9 @@ struct StageTimings {
     double scan_s = 0.0;
     double merge_sort_s = 0.0;
     double report_s = 0.0;
-    double busy_max_s = 0.0;
+    double busy_max_s = 0.0;   // busiest thread
+    double busy_mean_s = 0.0;  // mean over the team; max/mean is the load imbalance
+    int threads = 1;           // team size requested for the scan stage
     double total_s = 0.0;
 };
 
@@ -93,6 +104,7 @@ struct ScanResult {
     std::uint64_t files_scanned = 0;
     std::uint64_t files_skipped = 0;
     std::uint64_t bytes_scanned = 0;
+    std::uint64_t baseline_suppressed = 0;
     bool interrupted = false;
     StageTimings timings;
 };

@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <spawn.h>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -48,29 +49,48 @@ std::string errno_message(int err) {
 }  // namespace
 
 Result<CommandOutput> run_subprocess(const std::vector<std::string>& args,
-                                     const std::filesystem::path& cwd) {
+                                     const std::filesystem::path& cwd,
+                                     const std::string* stdin_data) {
     if (args.empty()) {
         return Result<CommandOutput>::err("run_subprocess called with empty arguments");
     }
 
     int out_pipe[2]{-1, -1};
     int err_pipe[2]{-1, -1};
-    if (::pipe(out_pipe) != 0) {
+    if (::pipe2(out_pipe, O_CLOEXEC) != 0) {
         return Result<CommandOutput>::err("pipe(stdout) failed: " + errno_message(errno), errno);
     }
     FdGuard out_read(out_pipe[0]);
     FdGuard out_write(out_pipe[1]);
 
-    if (::pipe(err_pipe) != 0) {
+    if (::pipe2(err_pipe, O_CLOEXEC) != 0) {
         return Result<CommandOutput>::err("pipe(stderr) failed: " + errno_message(errno), errno);
     }
     FdGuard err_read(err_pipe[0]);
     FdGuard err_write(err_pipe[1]);
 
-    // Ensure parent-side read ends are close-on-exec.
-    ::fcntl(out_read.fd, F_SETFD, FD_CLOEXEC);
-    ::fcntl(err_read.fd, F_SETFD, FD_CLOEXEC);
+    // An in-memory file cannot deadlock the way writing to a stdin pipe can.
+    FdGuard in_file;
+    if (stdin_data != nullptr) {
+        in_file.fd = ::memfd_create("sentinel-stdin", MFD_CLOEXEC);
+        std::size_t done = 0;
+        while (in_file.fd >= 0 && done < stdin_data->size()) {
+            const ssize_t n =
+                ::write(in_file.fd, stdin_data->data() + done, stdin_data->size() - done);
+            if (n > 0) {
+                done += static_cast<std::size_t>(n);
+            } else if (errno != EINTR) {
+                break;
+            }
+        }
+        if (in_file.fd < 0 || done < stdin_data->size() || ::lseek(in_file.fd, 0, SEEK_SET) != 0) {
+            return Result<CommandOutput>::err("unable to prepare stdin: " + errno_message(errno),
+                                              errno);
+        }
+    }
 
+    // Every descriptor above is close-on-exec, so only the dup2 targets reach the child, even when
+    // another thread spawns at the same time.
     posix_spawn_file_actions_t actions;
     ::posix_spawn_file_actions_init(&actions);
 
@@ -84,13 +104,12 @@ Result<CommandOutput> run_subprocess(const std::vector<std::string>& args,
     }
     ::posix_spawn_file_actions_adddup2(&actions, out_write.fd, STDOUT_FILENO);
     ::posix_spawn_file_actions_adddup2(&actions, err_write.fd, STDERR_FILENO);
-    ::posix_spawn_file_actions_addclose(&actions, out_read.fd);
-    ::posix_spawn_file_actions_addclose(&actions, out_write.fd);
-    ::posix_spawn_file_actions_addclose(&actions, err_read.fd);
-    ::posix_spawn_file_actions_addclose(&actions, err_write.fd);
 
-    // Discard stdin by opening /dev/null.
-    ::posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    if (stdin_data != nullptr) {
+        ::posix_spawn_file_actions_adddup2(&actions, in_file.fd, STDIN_FILENO);
+    } else {
+        ::posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    }
 
     std::vector<char*> argv;
     argv.reserve(args.size() + 1);

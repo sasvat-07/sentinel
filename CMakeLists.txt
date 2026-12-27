@@ -82,16 +82,26 @@ if(SENTINEL_OPENMP)
     find_package(OpenMP REQUIRED COMPONENTS CXX)
 endif()
 
+# --- Embedded default rules ---
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS rules/default.toml)
+file(READ rules/default.toml SENTINEL_DEFAULT_TOML)
+configure_file(cmake/embedded_rules.cpp.in ${PROJECT_BINARY_DIR}/embedded_rules.cpp @ONLY)
+
 # --- Core library ---
 add_library(
     sentinel_core STATIC
     src/core/sha256.cpp
     src/core/ruleset.cpp
+    src/core/config.cpp
+    src/core/baseline.cpp
+    ${PROJECT_BINARY_DIR}/embedded_rules.cpp
     src/detector/entropy.cpp
     src/detector/line_splitter.cpp
     src/detector/starter_rules.cpp
     src/detector/scanner.cpp
     src/git/subprocess.cpp
+    src/git/git_utils.cpp
+    src/git/hook_install.cpp
     src/scanner/file_discovery.cpp
     src/scanner/file_scanner.cpp
     src/scanner/parallel_scan.cpp
@@ -162,6 +172,11 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_discovery.cpp
         tests/test_edge_cases.cpp
         tests/test_thread_safety.cpp
+        tests/test_parallel_scan.cpp
+        tests/test_config.cpp
+        tests/test_baseline.cpp
+        tests/test_staged.cpp
+        tests/test_hook.cpp
         tests/test_cli.cpp
     )
 

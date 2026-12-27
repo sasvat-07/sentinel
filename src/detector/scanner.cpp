@@ -67,6 +67,16 @@ bool is_base64_like(std::string_view s) {
     return true;
 }
 
+// True if the token at `pos` is labeled as a digest, e.g. "sha256:<hex>" in lock files, container
+// references and Sentinel's own baselines. A labeled digest is not a secret.
+bool has_digest_prefix(std::string_view text, std::size_t pos) {
+    const std::string_view before = text.substr(0, pos);
+    for (const std::string_view label : {"sha1:", "sha256:", "sha384:", "sha512:"}) {
+        if (before.ends_with(label)) return true;
+    }
+    return false;
+}
+
 // Entropy pass: tokenize base64-like and hex-like runs (>= entropy_min_len chars) inside
 // quoted literals and flag high-entropy runs not already emitted by a regex rule on that span.
 void run_entropy_pass(std::string_view path, std::string_view window, std::size_t base_offset,
@@ -131,6 +141,7 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
             const bool hex = is_pure_hex(token);
             const bool b64 = !hex && is_base64_like(token);
             if (!hex && !b64) continue;
+            if (hex && has_digest_prefix(literal, tok_start)) continue;
 
             const double ent = shannon_entropy(token);
             const double threshold = hex ? opt.entropy_hex_threshold : opt.entropy_base64_threshold;
