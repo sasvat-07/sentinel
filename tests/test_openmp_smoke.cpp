@@ -37,7 +37,7 @@ TEST_CASE("OpenMP smoke test", "[openmp]") {
 TEST_CASE("par_now is monotonic", "[openmp]") {
     const double t0 = par_now();
     volatile int sum = 0;
-    for (int i = 0; i < 10000; ++i) sum += i;
+    for (int i = 0; i < 10000; ++i) sum = sum + i;
     (void)sum;
     const double t1 = par_now();
     REQUIRE(t1 >= t0);
