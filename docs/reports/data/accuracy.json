@@ -1,0 +1,308 @@
+[
+ {
+  "corpus": "synthetic, seed 1",
+  "role": "tune",
+  "tool": "Sentinel",
+  "tp": 582,
+  "fp": 0,
+  "fn": 3,
+  "lines": 36548
+ },
+ {
+  "corpus": "synthetic, seed 1",
+  "role": "tune",
+  "tool": "Gitleaks",
+  "tp": 361,
+  "fp": 16,
+  "fn": 224,
+  "lines": 36548
+ },
+ {
+  "corpus": "synthetic, seed 90210",
+  "role": "heldout",
+  "tool": "Sentinel",
+  "tp": 657,
+  "fp": 0,
+  "fn": 4,
+  "lines": 36092
+ },
+ {
+  "corpus": "synthetic, seed 90210",
+  "role": "heldout",
+  "tool": "Gitleaks",
+  "tp": 423,
+  "fp": 12,
+  "fn": 238,
+  "lines": 36092
+ },
+ {
+  "corpus": "leaky-repo",
+  "role": "tune",
+  "tool": "Sentinel",
+  "tp": 79,
+  "fp": 0,
+  "fn": 12,
+  "lines": 1540
+ },
+ {
+  "corpus": "leaky-repo",
+  "role": "tune",
+  "tool": "Gitleaks",
+  "tp": 22,
+  "fp": 0,
+  "fn": 69,
+  "lines": 1540
+ },
+ {
+  "corpus": "flask",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 36338
+ },
+ {
+  "corpus": "flask",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 6,
+  "fn": 0,
+  "lines": 36338
+ },
+ {
+  "corpus": "express",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 27332
+ },
+ {
+  "corpus": "express",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 27332
+ },
+ {
+  "corpus": "fmt",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 88212
+ },
+ {
+  "corpus": "fmt",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 88212
+ },
+ {
+  "corpus": "requests",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 28200
+ },
+ {
+  "corpus": "requests",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 4,
+  "fn": 0,
+  "lines": 28200
+ },
+ {
+  "corpus": "gin",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 32248
+ },
+ {
+  "corpus": "gin",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 4,
+  "fn": 0,
+  "lines": 32248
+ },
+ {
+  "corpus": "django",
+  "role": "clean-heldout",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 6,
+  "fn": 0,
+  "lines": 1125898
+ },
+ {
+  "corpus": "django",
+  "role": "clean-heldout",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 9,
+  "fn": 0,
+  "lines": 1125898
+ },
+ {
+  "corpus": "redis",
+  "role": "clean-heldout",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 4,
+  "fn": 0,
+  "lines": 689642
+ },
+ {
+  "corpus": "redis",
+  "role": "clean-heldout",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 2,
+  "fn": 0,
+  "lines": 689642
+ },
+ {
+  "corpus": "vue-core",
+  "role": "clean-heldout",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 212015
+ },
+ {
+  "corpus": "vue-core",
+  "role": "clean-heldout",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 1,
+  "fn": 0,
+  "lines": 212015
+ },
+ {
+  "corpus": "rails",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 19,
+  "fn": 0,
+  "lines": 797022
+ },
+ {
+  "corpus": "rails",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 32,
+  "fn": 0,
+  "lines": 797022
+ },
+ {
+  "corpus": "curl",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 665412
+ },
+ {
+  "corpus": "curl",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 10,
+  "fn": 0,
+  "lines": 665412
+ },
+ {
+  "corpus": "vite",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 185720
+ },
+ {
+  "corpus": "vite",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 185720
+ },
+ {
+  "corpus": "axios",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 0,
+  "fn": 0,
+  "lines": 112991
+ },
+ {
+  "corpus": "axios",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 1,
+  "fn": 0,
+  "lines": 112991
+ },
+ {
+  "corpus": "ansible",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 12,
+  "fn": 0,
+  "lines": 428179
+ },
+ {
+  "corpus": "ansible",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 11,
+  "fn": 0,
+  "lines": 428179
+ },
+ {
+  "corpus": "prometheus",
+  "role": "clean",
+  "tool": "Sentinel",
+  "tp": 0,
+  "fp": 1,
+  "fn": 0,
+  "lines": 658927
+ },
+ {
+  "corpus": "prometheus",
+  "role": "clean",
+  "tool": "Gitleaks",
+  "tp": 0,
+  "fp": 20,
+  "fn": 0,
+  "lines": 658927
+ }
+]
