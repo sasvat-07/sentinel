@@ -166,6 +166,12 @@ if(SENTINEL_BUILD_FUZZERS)
     endforeach()
 endif()
 
+# --- Benchmark programs ---
+if(SENTINEL_BUILD_BENCHMARKS)
+    add_executable(loop_study benchmarks/loop_study.cpp)
+    target_link_libraries(loop_study PRIVATE sentinel_core sentinel_warnings)
+endif()
+
 # --- Tests ---
 if(SENTINEL_BUILD_TESTS)
     enable_testing()

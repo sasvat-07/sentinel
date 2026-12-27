@@ -1,9 +1,11 @@
-name: Nightly fuzzing
+name: Fuzzing
 
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+  pull_request:  # a short run, to keep the targets building
+    paths: ["fuzz/**", ".github/workflows/nightly-fuzz.yml", "CMakePresets.json"]
 
 permissions:
   contents: read
@@ -31,10 +33,10 @@ jobs:
         run: |
           cmake --preset fuzz -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
           cmake --build --preset fuzz --target fuzz_${{ matrix.target }}
-      - name: Fuzz for 10 minutes
+      - name: Fuzz (10 minutes, or 1 on pull requests)
         run: |
           mkdir -p corpus crashes
-          build/fuzz/fuzz_${{ matrix.target }} -max_total_time=600 -timeout=10 -max_len=4096 \
+          build/fuzz/fuzz_${{ matrix.target }} -max_total_time=${{ github.event_name == 'pull_request' && 60 || 600 }} -timeout=10 -max_len=4096 \
             -artifact_prefix=crashes/ corpus ${{ matrix.seeds }}
       - name: Keep the failing input
         if: failure()

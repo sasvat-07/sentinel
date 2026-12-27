@@ -73,6 +73,32 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install -q jsonschema==4.26.0
           "$RUNNER_TEMP/venv/bin/python" scripts/check_reports.py --sarif-schema "$RUNNER_TEMP/sarif.json"
 
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build gcc-13 g++-13 libgomp1
+          pipx install gcovr==8.4
+
+      - name: Build and test
+        env:
+          CC: gcc-13
+          CXX: g++-13
+        run: |
+          cmake --preset coverage
+          cmake --build --preset coverage
+          ctest --preset coverage
+
+      - name: Require 80% line coverage of core and detector
+        run: |
+          gcovr --root . --gcov-executable gcov-13 --filter src/core/ --filter src/detector/ \
+            --exclude-throw-branches --print-summary --fail-under-line 80 build/coverage
+
   format:
     name: clang-format
     runs-on: ubuntu-24.04
@@ -85,5 +111,5 @@ jobs:
 
       - name: Check formatting
         run: |
-          find include src tests -type f \( -name '*.hpp' -o -name '*.cpp' \) \
+          find include src tests fuzz benchmarks -type f \( -name '*.hpp' -o -name '*.cpp' \) \
             | xargs clang-format --dry-run --Werror
