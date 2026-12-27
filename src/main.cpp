@@ -14,6 +14,7 @@
 #include "sentinel/core/parallel.hpp"
 #include "sentinel/core/ruleset.hpp"
 #include "sentinel/git/git_utils.hpp"
+#include "sentinel/git/hook_install.hpp"
 #include "sentinel/report/json_reporter.hpp"
 #include "sentinel/report/text_reporter.hpp"
 #include "sentinel/scanner/file_discovery.hpp"
@@ -31,6 +32,32 @@ constexpr int kExitClean = 0;
 constexpr int kExitFindings = 1;
 constexpr int kExitError = 2;
 constexpr int kExitInterrupted = 130;
+
+int run_hook_install() {
+    std::error_code ec;
+    const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
+    const auto res = sentinel::install_hook(std::filesystem::current_path(), self);
+    if (!res) {
+        std::cerr << "error: " << res.error().message << "\n";
+        return kExitError;
+    }
+    std::cout << "Installed pre-commit hook: " << res.value().string() << "\n";
+    return kExitClean;
+}
+
+int run_hook_remove() {
+    const auto res = sentinel::remove_hook(std::filesystem::current_path());
+    if (!res) {
+        std::cerr << "error: " << res.error().message << "\n";
+        return kExitError;
+    }
+    if (res.value().empty()) {
+        std::cout << "No Sentinel hook is installed.\n";
+    } else {
+        std::cout << "Removed Sentinel from " << res.value().string() << "\n";
+    }
+    return kExitClean;
+}
 
 }  // namespace
 
@@ -92,6 +119,11 @@ int main(int argc, char** argv) {
     scan_cmd->add_flag("--strict", strict, "Exit with code 2 on scan errors even with no findings");
     scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
 
+    auto* hook_cmd = app.add_subcommand("hook", "Manage the git pre-commit hook");
+    hook_cmd->require_subcommand(1);
+    auto* install_cmd = hook_cmd->add_subcommand("install", "Block commits that add secrets");
+    auto* remove_cmd = hook_cmd->add_subcommand("remove", "Remove Sentinel from the hook");
+
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& e) {
@@ -99,6 +131,8 @@ int main(int argc, char** argv) {
         return app.exit(e) == 0 ? kExitClean : kExitError;
     }
 
+    if (*install_cmd) return run_hook_install();
+    if (*remove_cmd) return run_hook_remove();
     if (hook) {
         staged = true;
         strict = true;
