@@ -185,6 +185,7 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
                                  const RuleSet& rules, const ScanOptions& opt,
                                  ScanScratch& scratch) {
     std::vector<Finding> findings;
+    scratch.aborted_rules.clear();
     if (content.empty()) return findings;
     if (rules.is_path_allowlisted(path, scratch)) return findings;
 
@@ -222,7 +223,15 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
                     const int rc =
                         pcre2_match(cr.code.get(), reinterpret_cast<PCRE2_SPTR>(win.text.data()),
                                     win.text.size(), offset, 0, md, scratch.match_ctx.get());
-                    if (rc < 0) break;
+                    if (rc < 0) {
+                        // Anything other than "no match" means the search was cut short.
+                        auto& aborted = scratch.aborted_rules;
+                        if (rc != PCRE2_ERROR_NOMATCH &&
+                            std::find(aborted.begin(), aborted.end(), r_idx) == aborted.end()) {
+                            aborted.push_back(r_idx);
+                        }
+                        break;
+                    }
 
                     const PCRE2_SIZE* ovec = pcre2_get_ovector_pointer(md);
                     const PCRE2_SIZE full_start = ovec[0];

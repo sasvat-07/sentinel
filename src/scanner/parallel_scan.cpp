@@ -59,6 +59,12 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
             auto f = scan_buffer(files[i].display_path, buf, rules, opt, scratch);
             local.insert(local.end(), std::make_move_iterator(f.begin()),
                          std::make_move_iterator(f.end()));
+            for (const std::size_t r : scratch.aborted_rules) {
+                local_err.push_back(
+                    {files[i].display_path,
+                     "rule '" + rules.rules()[r].rule.id +
+                         "' hit a regex resource limit; results may be incomplete"});
+            }
             bytes += static_cast<std::uint64_t>(buf.size());
             ++scanned;
         } catch (const std::exception& e) {
