@@ -1,0 +1,10 @@
+positive = [
+    '''url: https://hooks.slack.com/services/T{{upper:8}}/B{{upper:10}}/{{alnum:24}}''',
+    '''WEBHOOK="https://hooks.slack.com/services/T{{upper:10}}/B{{upper:10}}/{{alnum:24}}"''',
+    '''curl https://hooks.slack.com/services/T{{upper:8}}/B{{upper:8}}/{{alnum:24}}''',
+]
+negative = [
+    '''https://hooks.slack.com/services/''',
+    '''https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX''',
+    '''https://api.slack.com/messaging/webhooks''',
+]

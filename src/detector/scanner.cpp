@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "sentinel/core/sha256.hpp"
+#include "sentinel/detector/context.hpp"
 #include "sentinel/detector/entropy.hpp"
 #include "sentinel/detector/line_splitter.hpp"
 
@@ -24,14 +26,6 @@ void to_lower_into(std::string_view src, std::string& dst) {
     }
 }
 
-bool contains_any_keyword(std::string_view lower_line, const std::vector<std::string>& keywords) {
-    if (keywords.empty()) return true;
-    for (const auto& kw : keywords) {
-        if (lower_line.find(kw) != std::string_view::npos) return true;
-    }
-    return false;
-}
-
 bool is_rule_stopword(std::string_view secret, const std::vector<std::string>& stopwords) {
     if (stopwords.empty()) return false;
     std::string lower;
@@ -40,6 +34,22 @@ bool is_rule_stopword(std::string_view secret, const std::vector<std::string>& s
         if (!sw.empty() && lower.find(sw) != std::string_view::npos) return true;
     }
     return false;
+}
+
+constexpr double kEntropyBase = 0.6;
+constexpr std::string_view kIgnoreMarker = "sentinel:ignore";
+
+// Confidence as a fraction. Works in whole percents so thresholds compare exactly.
+double confidence_of(std::string_view line, std::size_t start, std::size_t len, MatchKind kind,
+                     double base, PathTraits traits) {
+    const int percent = static_cast<int>(std::lround(base * 100.0));
+    return assess_confidence(line, start, start + len, kind, percent, traits) / 100.0;
+}
+
+bool overlaps_any(const std::vector<std::pair<std::size_t, std::size_t>>& spans, std::size_t start,
+                  std::size_t end) {
+    return std::any_of(spans.begin(), spans.end(),
+                       [&](const auto& s) { return start < s.second && end > s.first; });
 }
 
 bool is_hex_char(unsigned char c) {
@@ -67,21 +77,48 @@ bool is_base64_like(std::string_view s) {
     return true;
 }
 
-// True if the token at `pos` is labeled as a digest, e.g. "sha256:<hex>" in lock files, container
-// references and Sentinel's own baselines. A labeled digest is not a secret.
-bool has_digest_prefix(std::string_view text, std::size_t pos) {
+// True if the token at `pos` is labeled as something other than a secret: a digest such as
+// "sha256:<hex>" (container references, Sentinel's own baselines), a subresource-integrity value
+// such as "sha512-<base64>", or the payload of a data URI.
+bool is_labeled_data(std::string_view text, std::size_t pos) {
     const std::string_view before = text.substr(0, pos);
-    for (const std::string_view label : {"sha1:", "sha256:", "sha384:", "sha512:"}) {
+    for (const std::string_view label : {"sha1:", "sha256:", "sha384:", "sha512:", ";base64,"}) {
         if (before.ends_with(label)) return true;
     }
+    const std::string_view token = text.substr(pos);
+    for (const std::string_view label : {"sha1-", "sha256-", "sha384-", "sha512-"}) {
+        if (token.starts_with(label)) return true;
+    }
     return false;
+}
+
+constexpr std::size_t kMaxEntropyLiteral = 1024;
+
+// Entropy alone also flags paths, compiler flags, identifiers and big numbers. Random keys mix
+// letters with digits and have at least one long stretch without separators.
+bool looks_random(std::string_view token) {
+    bool digit = false;
+    bool letter = false;
+    std::size_t run = 0;
+    std::size_t longest = 0;
+    for (const char c : token) {
+        const bool is_digit = c >= '0' && c <= '9';
+        const bool is_letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        digit |= is_digit;
+        letter |= is_letter;
+        run = is_digit || is_letter ? run + 1 : 0;
+        longest = std::max(longest, run);
+    }
+    if (!digit || !letter || longest < 12) return false;
+    // DER certificates start "MII?..CC"; private keys do not.
+    return !(token.starts_with("MII") && token.size() >= 8 && token.substr(6, 2) == "CC");
 }
 
 // Entropy pass: tokenize base64-like and hex-like runs (>= entropy_min_len chars) inside
 // quoted literals and flag high-entropy runs not already emitted by a regex rule on that span.
 void run_entropy_pass(std::string_view path, std::string_view window, std::size_t base_offset,
                       std::uint32_t line_no, const RuleSet& rules, const ScanOptions& opt,
-                      ScanScratch& scratch, bool is_windowed,
+                      ScanScratch& scratch, bool is_windowed, PathTraits traits,
                       std::unordered_set<std::uint64_t>& seen_keys,
                       const std::vector<std::pair<std::size_t, std::size_t>>& covered_spans,
                       std::vector<Finding>& out) {
@@ -109,6 +146,11 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
         }
 
         const std::string_view literal = window.substr(lit_start, lit_end - lit_start);
+        // Keys sit in short literals. Long ones are embedded documents such as SVG or JSON.
+        if (literal.size() > kMaxEntropyLiteral) {
+            i = lit_end + 1;
+            continue;
+        }
         // Tokenize contiguous base64-like / hex-like runs inside the quoted literal.
         std::size_t pos = 0;
         while (pos < literal.size()) {
@@ -129,19 +171,12 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
             const std::size_t abs_end = abs_start + tok_len;
 
             // Skip spans already matched by a specific regex rule on this line.
-            bool overlaps = false;
-            for (const auto& [cs, ce] : covered_spans) {
-                if (abs_start < ce && abs_end > cs) {
-                    overlaps = true;
-                    break;
-                }
-            }
-            if (overlaps) continue;
+            if (overlaps_any(covered_spans, abs_start, abs_end)) continue;
 
             const bool hex = is_pure_hex(token);
             const bool b64 = !hex && is_base64_like(token);
             if (!hex && !b64) continue;
-            if (hex && has_digest_prefix(literal, tok_start)) continue;
+            if (is_labeled_data(literal, tok_start) || !looks_random(token)) continue;
 
             const double ent = shannon_entropy(token);
             const double threshold = hex ? opt.entropy_hex_threshold : opt.entropy_base64_threshold;
@@ -163,7 +198,8 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
             f.secret = std::string(token);
             f.entropy = ent;
             f.severity = Severity::Medium;
-            f.confidence = 0.6f;
+            f.confidence = confidence_of(window, lit_start + tok_start, tok_len, MatchKind::Entropy,
+                                         kEntropyBase, traits);
             f.fingerprint = compute_fingerprint(f.rule_id, f.file, f.secret);
             out.push_back(std::move(f));
         }
@@ -197,11 +233,12 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
                                  ScanScratch& scratch) {
     std::vector<Finding> findings;
     scratch.aborted_rules.clear();
+    scratch.inline_ignored = 0;
     if (content.empty()) return findings;
     if (rules.is_path_allowlisted(path, scratch)) return findings;
 
     const auto& compiled_rules = rules.rules();
-    std::string lower_buf;
+    const PathTraits traits = path_traits(path);
     std::vector<std::pair<std::size_t, std::size_t>> covered_spans;
     // Track seen (line, column, rule_id) across overlapping windows to deduplicate cleanly.
     std::unordered_set<std::uint64_t> seen_keys;
@@ -210,23 +247,23 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
         if (line.text.empty()) return;
 
         covered_spans.clear();
+        const std::size_t findings_before = findings.size();
         const bool is_windowed = line.text.size() > opt.max_line;
         if (is_windowed) {
             seen_keys.clear();
         }
 
         for_each_window(line.text, opt.max_line, opt.window_overlap, [&](const WindowSlice& win) {
-            bool lower_ready = false;
+            // One pass over the text tells which rules can possibly match.
+            auto& hits = scratch.keyword_hits;
+            const bool any_hit = rules.keywords().match(win.text, hits);
+            const std::size_t rule_count =
+                any_hit || rules.has_keywordless_rules() ? compiled_rules.size() : 0;
 
-            for (std::size_t r_idx = 0; r_idx < compiled_rules.size(); ++r_idx) {
+            for (std::size_t r_idx = 0; r_idx < rule_count; ++r_idx) {
                 const auto& cr = compiled_rules[r_idx];
-                if (!cr.lower_keywords.empty()) {
-                    if (!lower_ready) {
-                        to_lower_into(win.text, lower_buf);
-                        lower_ready = true;
-                    }
-                    if (!contains_any_keyword(lower_buf, cr.lower_keywords)) continue;
-                }
+                if (!cr.lower_keywords.empty() && hits[r_idx] == 0) continue;
+                hits[r_idx] = 0;
 
                 pcre2_match_data* md = scratch.match_data[r_idx].get();
                 PCRE2_SIZE offset = 0;
@@ -269,15 +306,16 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
                         duplicate = !seen_keys.insert(key).second;
                     }
 
-                    if (!duplicate) {
-                        const double ent = shannon_entropy(secret);
-                        bool skip = false;
-                        if (cr.rule.entropy_min && ent < *cr.rule.entropy_min) skip = true;
-                        if (!skip && is_rule_stopword(secret, cr.lower_stopwords)) skip = true;
-                        if (!skip && rules.is_secret_allowlisted(secret, scratch)) skip = true;
-
-                        if (!skip) {
-                            covered_spans.emplace_back(abs_start, abs_end);
+                    const double ent = shannon_entropy(secret);
+                    const bool too_regular = cr.rule.entropy_min && ent < *cr.rule.entropy_min;
+                    const bool superseded =
+                        cr.generic && overlaps_any(covered_spans, abs_start, abs_end);
+                    if (!duplicate && !too_regular && !superseded) {
+                        // Also covers allowlisted text, so the entropy pass does not re-report it.
+                        covered_spans.emplace_back(abs_start, abs_end);
+                        if (!is_rule_stopword(secret, cr.lower_stopwords) &&
+                            !rules.is_secret_allowlisted(secret, scratch) &&
+                            !rules.is_rule_allowlisted(cr, path, secret, scratch)) {
                             Finding f;
                             f.rule_id = cr.rule.id;
                             f.file = std::string(path);
@@ -286,7 +324,10 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
                             f.secret = std::string(secret);
                             f.entropy = ent;
                             f.severity = cr.rule.severity;
-                            f.confidence = 1.0f;
+                            f.confidence =
+                                confidence_of(win.text, sec_start, sec_end - sec_start,
+                                              cr.generic ? MatchKind::Generic : MatchKind::Provider,
+                                              cr.rule.confidence, traits);
                             f.fingerprint = compute_fingerprint(f.rule_id, f.file, f.secret);
                             findings.push_back(std::move(f));
                         }
@@ -298,9 +339,15 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
 
             if (opt.enable_entropy_pass) {
                 run_entropy_pass(path, win.text, win.byte_offset, line.line_no, rules, opt, scratch,
-                                 is_windowed, seen_keys, covered_spans, findings);
+                                 is_windowed, traits, seen_keys, covered_spans, findings);
             }
         });
+
+        if (findings.size() > findings_before &&
+            line.text.find(kIgnoreMarker) != std::string_view::npos) {
+            scratch.inline_ignored += findings.size() - findings_before;
+            findings.resize(findings_before);
+        }
     });
 
     return findings;

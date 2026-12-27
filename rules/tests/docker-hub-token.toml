@@ -1,0 +1,10 @@
+positive = [
+    '''DOCKER_PASSWORD=dckr_pat_{{alnum:27}}''',
+    '''docker login -u me -p dckr_pat_{{alnum:27}}''',
+    '''"dckr_oat_{{alnum:32}}"''',
+]
+negative = [
+    '''dckr_pat_{{alnum:6}}''',
+    '''dckr_pat_xxxxxxxxxxxxxxxxxxxxxxxxxxx''',
+    '''dckr_{{alnum:27}}''',
+]

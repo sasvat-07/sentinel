@@ -1,0 +1,10 @@
+positive = [
+    '''https://acct.blob.core.windows.net/c?sv=2022-11-02&sp=r&sig={{alnum:43}}%3D''',
+    '''url = "https://x.blob.core.windows.net/a?se=2030-01-01&sig={{alnum:43}}%3D"''',
+    '''?sv=2021-06-08&ss=b&sig={{alnum:43}}=''',
+]
+negative = [
+    '''https://example.com/?sig=abc''',
+    '''?sig={{hex:20}}''',
+    '''&signature={{alnum:43}}%3D''',
+]

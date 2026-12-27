@@ -1,0 +1,10 @@
+positive = [
+    '''APP_KEY=base64:{{b64:43}}=''',
+    '''APP_KEY="base64:{{b64:43}}="''',
+    '''export APP_KEY=base64:{{b64:44}}''',
+]
+negative = [
+    '''APP_KEY=''',
+    '''APP_KEY=base64:short''',
+    '''APP_KEY=${APP_KEY}''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''password = pypi-AgEIcHlwaS5vcmc{{alnum:140}}''',
+    '''TWINE_PASSWORD="pypi-AgEIcHlwaS5vcmc{{alnum:150}}"''',
+    '''pypi-AgENdGVzdC5weXBpLm9yZw{{alnum:120}}''',
+]
+negative = [
+    '''pypi-AgE{{alnum:10}}''',
+    '''pypi-publish''',
+    '''pypi-agent''',
+]

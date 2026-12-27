@@ -95,7 +95,10 @@ add_library(
     src/core/config.cpp
     src/core/baseline.cpp
     ${PROJECT_BINARY_DIR}/embedded_rules.cpp
+    src/core/rules_lint.cpp
     src/detector/entropy.cpp
+    src/detector/keyword_matcher.cpp
+    src/detector/context.cpp
     src/detector/line_splitter.cpp
     src/detector/starter_rules.cpp
     src/detector/scanner.cpp
@@ -107,6 +110,7 @@ add_library(
     src/scanner/parallel_scan.cpp
     src/report/text_reporter.cpp
     src/report/json_reporter.cpp
+    src/report/sarif_reporter.cpp
 )
 
 target_include_directories(
@@ -177,12 +181,17 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_baseline.cpp
         tests/test_staged.cpp
         tests/test_hook.cpp
+        tests/test_rules.cpp
+        tests/test_context.cpp
+        tests/test_policy.cpp
         tests/test_cli.cpp
     )
 
     target_compile_definitions(
         sentinel_tests
-        PRIVATE SENTINEL_BINARY_PATH="$<TARGET_FILE:sentinel>"
+        PRIVATE
+            SENTINEL_BINARY_PATH="$<TARGET_FILE:sentinel>"
+            SENTINEL_RULE_TESTS="${PROJECT_SOURCE_DIR}/rules/tests"
     )
 
     target_link_libraries(

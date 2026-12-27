@@ -1,0 +1,10 @@
+positive = [
+    '''SENDGRID_API_KEY=SG.{{alnum:22}}.{{alnum:43}}''',
+    '''sgMail.setApiKey("SG.{{alnum:22}}.{{alnum:43}}")''',
+    '''key: SG.{{alnum:22}}.{{alnum:43}}''',
+]
+negative = [
+    '''SG.{{alnum:5}}.{{alnum:43}}''',
+    '''msg.send()''',
+    '''SG.xxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''GRAFANA_TOKEN=glsa_{{alnum:32}}_{{hex:8}}''',
+    '''"glc_{{alnum:140}}"''',
+    '''Bearer glsa_{{alnum:32}}_{{hex:8}}''',
+]
+negative = [
+    '''glsa_{{alnum:5}}''',
+    '''glc_context''',
+    '''glsa_{{alnum:32}}''',
+]

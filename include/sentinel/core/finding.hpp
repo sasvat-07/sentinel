@@ -26,6 +26,13 @@ constexpr std::string_view to_string(Severity s) {
     return "high";
 }
 
+constexpr std::optional<Severity> severity_from_string(std::string_view text) {
+    for (const Severity s : {Severity::Low, Severity::Medium, Severity::High, Severity::Critical}) {
+        if (text == to_string(s)) return s;
+    }
+    return std::nullopt;
+}
+
 struct Rule {
     std::string id;
     std::string description;
@@ -36,6 +43,18 @@ struct Rule {
     std::vector<std::string> tags;
     std::optional<double> entropy_min;
     Severity severity = Severity::High;
+    double confidence = 1.0;                 // before context adjustments
+    std::vector<std::string> allow_paths;    // per-rule allowlist (regexes)
+    std::vector<std::string> allow_regexes;  // matched against the secret
+
+    // Generic rules rely on the variable name, not on a credential format. They run last and give
+    // way to any specific rule that matched the same text.
+    bool is_generic() const {
+        for (const auto& t : tags) {
+            if (t == "generic") return true;
+        }
+        return false;
+    }
 };
 
 struct Finding {
@@ -47,7 +66,17 @@ struct Finding {
     std::string secret;  // raw; redact at report time
     double entropy = 0.0;
     Severity severity = Severity::High;
-    float confidence = 1.0f;
+    double confidence = 1.0;
+};
+
+// Decides which findings fail a scan (and block a commit). The rest are only reported.
+struct FailPolicy {
+    Severity fail_on = Severity::Medium;
+    double min_confidence = 0.5;
+
+    bool blocks(const Finding& f) const {
+        return f.severity >= fail_on && f.confidence >= min_confidence;
+    }
 };
 
 struct ScanError {
@@ -105,6 +134,7 @@ struct ScanResult {
     std::uint64_t files_skipped = 0;
     std::uint64_t bytes_scanned = 0;
     std::uint64_t baseline_suppressed = 0;
+    std::uint64_t inline_ignored = 0;  // findings on lines marked "sentinel:ignore"
     bool interrupted = false;
     StageTimings timings;
 };

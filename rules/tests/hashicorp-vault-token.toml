@@ -1,0 +1,10 @@
+positive = [
+    '''VAULT_TOKEN=hvs.{{alnum:90}}''',
+    '''token: "hvb.{{alnum:120}}"''',
+    '''hvs.{{alnum:24}}''',
+]
+negative = [
+    '''hvs.{{alnum:8}}''',
+    '''hvs.exampleexampleexampleexample''',
+    '''hvx.{{alnum:90}}''',
+]

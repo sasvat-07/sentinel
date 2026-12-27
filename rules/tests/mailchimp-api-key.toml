@@ -1,0 +1,10 @@
+positive = [
+    '''MAILCHIMP_KEY={{hex:32}}-us14''',
+    '''"{{hex:32}}-us6"''',
+    '''apikey: {{hex:32}}-us21''',
+]
+negative = [
+    '''ami-us-east-1''',
+    '''{{hex:10}}-us14''',
+    '''{{hex:32}}-uk1''',
+]

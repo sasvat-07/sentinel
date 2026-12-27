@@ -1,0 +1,10 @@
+positive = [
+    '''GROQ_API_KEY=gsk_{{alnum:52}}''',
+    '''"gsk_{{alnum:52}}"''',
+    '''key: gsk_{{alnum:52}}''',
+]
+negative = [
+    '''gsk_{{alnum:10}}''',
+    '''gsk_your_key''',
+    '''gsk_{{alnum:80}}''',
+]

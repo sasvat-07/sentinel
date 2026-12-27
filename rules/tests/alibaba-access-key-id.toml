@@ -1,0 +1,10 @@
+positive = [
+    '''ALIYUN_KEY=LTAI{{alnum:20}}''',
+    '''accessKeyId: "LTAI{{alnum:20}}"''',
+    '''LTAI{{alnum:16}}''',
+]
+negative = [
+    '''LTAI{{alnum:5}}''',
+    '''LTAI{{alnum:40}}''',
+    '''LTAIexampleexample12''',
+]

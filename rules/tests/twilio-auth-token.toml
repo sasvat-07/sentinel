@@ -1,0 +1,10 @@
+positive = [
+    '''TWILIO_AUTH_TOKEN={{hex:32}}''',
+    '''twilioAuthToken: "{{hex:32}}"''',
+    '''twilio_token = '{{hex:32}}'''',
+]
+negative = [
+    '''TWILIO_ACCOUNT_SID=AC{{hex:32}}''',
+    '''TWILIO_AUTH_TOKEN=your_auth_token''',
+    '''twilio_version = 8.1.0''',
+]

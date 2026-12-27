@@ -1,0 +1,10 @@
+positive = [
+    '''curl -H "Authorization: Bearer {{alnum:40}}" https://api.corp.net''',
+    '''"Authorization": "Basic {{b64:32}}"''',
+    '''Authorization: token {{hex:40}}''',
+]
+negative = [
+    '''Authorization: Bearer ${TOKEN}''',
+    '''Authorization: Bearer <token>''',
+    '''"Authorization": "Bearer " + token''',
+]

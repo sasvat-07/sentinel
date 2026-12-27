@@ -1,0 +1,10 @@
+positive = [
+    '''GITLAB_TOKEN=glpat-{{alnum:20}}''',
+    '''token: "glrt-{{alnum:20}}"''',
+    '''curl -H "PRIVATE-TOKEN: glpat-{{alnum:27}}.01.{{lower:9}}"''',
+]
+negative = [
+    '''glpat-{{alnum:5}}''',
+    '''glpat-xxxxxxxxxxxxxxxxxxxx''',
+    '''glpat-<your_access_token>''',
+]

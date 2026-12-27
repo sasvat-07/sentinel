@@ -1,0 +1,10 @@
+positive = [
+    '''AIRTABLE_TOKEN=pat{{alnum:14}}.{{hex:64}}''',
+    '''"pat{{alnum:14}}.{{hex:64}}"''',
+    '''Bearer pat{{alnum:14}}.{{hex:64}}''',
+]
+negative = [
+    '''pat{{alnum:14}}''',
+    '''path.join(a, b)''',
+    '''pat{{alnum:14}}.{{hex:10}}''',
+]

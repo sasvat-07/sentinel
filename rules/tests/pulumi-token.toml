@@ -1,0 +1,10 @@
+positive = [
+    '''PULUMI_ACCESS_TOKEN=pul-{{hex:40}}''',
+    '''"pul-{{hex:40}}"''',
+    '''token: pul-{{hex:40}}''',
+]
+negative = [
+    '''pul-{{hex:10}}''',
+    '''pul-request''',
+    '''pul-{{hex:60}}''',
+]

@@ -51,7 +51,7 @@ TEST_CASE("CLI exit codes, JSON output, and default redaction", "[cli]") {
 
     SECTION("findings directory exits 1 and redacts secret by default") {
         TempDir tmp("dirty");
-        const std::string aws = std::string("AK") + "IA" + "0123456789ABCDEF";
+        const std::string aws = std::string("AK") + "IA" + "Q3ZK7MWX2TVB5NRJ";
         write_file(tmp.path / "cfg.py", "key = \"" + aws + "\"\n");
 
         auto res = sentinel::run_subprocess(
@@ -85,7 +85,7 @@ TEST_CASE("CLI exit codes, JSON output, and default redaction", "[cli]") {
 
     SECTION("JSON is byte-identical across runs and has timings only with --timing") {
         TempDir tmp("stable");
-        const std::string aws = std::string("AK") + "IA" + "0123456789ABCDEF";
+        const std::string aws = std::string("AK") + "IA" + "Q3ZK7MWX2TVB5NRJ";
         write_file(tmp.path / "a.py", "key = \"" + aws + "\"\n");
         const std::vector<std::string> cmd{bin, "scan", tmp.path.string(), "--format", "json"};
         auto first = sentinel::run_subprocess(cmd);
@@ -107,7 +107,7 @@ TEST_CASE("CLI exit codes, JSON output, and default redaction", "[cli]") {
         auto init = sentinel::run_subprocess({"git", "init", "-q"}, tmp.path);
         REQUIRE(init.has_value());
         REQUIRE(init.value().exit_code == 0);
-        const std::string aws = std::string("AK") + "IA" + "0123456789ABCDEF";
+        const std::string aws = std::string("AK") + "IA" + "Q3ZK7MWX2TVB5NRJ";
         write_file(tmp.path / "src/app/cfg.py", "key = \"" + aws + "\"\n");
 
         std::vector<std::string> fingerprints;

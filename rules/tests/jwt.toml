@@ -1,0 +1,10 @@
+positive = [
+    '''token = "eyJhbGciOiJIUzI1NiJ9.eyJ{{alnum:40}}.{{alnum:43}}"''',
+    '''Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ{{alnum:80}}.{{alnum:342}}''',
+    '''SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ{{alnum:90}}.{{alnum:43}}''',
+]
+negative = [
+    '''eyJhbGciOiJIUzI1NiJ9''',
+    '''eyJ{{alnum:20}}.{{alnum:20}}''',
+    '''header.payload.signature''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''MAILGUN_API_KEY=key-{{hex:32}}''',
+    '''auth=("api", "key-{{hex:32}}")''',
+    '''key: key-{{hex:32}}''',
+]
+negative = [
+    '''key-{{hex:8}}''',
+    '''key-value-store''',
+    '''key-{{hex:50}}''',
+]

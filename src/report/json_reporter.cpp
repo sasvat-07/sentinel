@@ -22,6 +22,7 @@ void write_json_report(std::ostream& out, const ScanResult& result, const Report
         item["column"] = f.column;
         item["severity"] = to_string(f.severity);
         item["confidence"] = f.confidence;
+        item["blocking"] = opt.policy.blocks(f);
         item["entropy"] = f.entropy;
         item["fingerprint"] = f.fingerprint;
         item["secret"] = opt.redact ? redact_secret(f.secret, opt.redact_visible_chars) : f.secret;
@@ -46,6 +47,7 @@ void write_json_report(std::ostream& out, const ScanResult& result, const Report
         {"findings_count", result.findings.size()},
         {"errors_count", result.errors.size()},
         {"baseline_suppressed", result.baseline_suppressed},
+        {"inline_ignored", result.inline_ignored},
     };
 
     if (opt.include_timings) {
@@ -60,7 +62,8 @@ void write_json_report(std::ostream& out, const ScanResult& result, const Report
         };
     }
 
-    out << doc.dump(2) << "\n";
+    // File names and secrets may not be valid UTF-8; replace bad bytes instead of throwing.
+    out << doc.dump(2, ' ', false, nlohmann::ordered_json::error_handler_t::replace) << "\n";
 }
 
 std::string format_json_report(const ScanResult& result, const ReportOptions& opt) {

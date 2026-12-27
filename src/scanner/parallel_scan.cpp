@@ -65,6 +65,7 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
     std::uint64_t bytes = 0;
     std::uint64_t scanned = 0;
     std::uint64_t skipped = 0;
+    std::uint64_t ignored = 0;
     bool interrupted = false;
     double busy_max = 0.0;
     double busy_sum = 0.0;
@@ -73,8 +74,8 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
     par_set_max_active_levels(1);
 
 #ifdef _OPENMP
-#pragma omp parallel num_threads(nthreads) if (parallel)                       \
-    reduction(+ : bytes, scanned, skipped, busy_sum) reduction(max : busy_max) \
+#pragma omp parallel num_threads(nthreads) if (parallel)                                \
+    reduction(+ : bytes, scanned, skipped, ignored, busy_sum) reduction(max : busy_max) \
     reduction(|| : interrupted)
 #endif
     {
@@ -120,6 +121,7 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
                          "rule '" + rules.rules()[r].rule.id +
                              "' hit a regex resource limit; results may be incomplete"});
                 }
+                ignored += scratch.inline_ignored;
                 bytes += static_cast<std::uint64_t>(content.size());
                 ++scanned;
             } catch (const std::exception& e) {
@@ -159,6 +161,7 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
     out.bytes_scanned = bytes;
     out.files_scanned = scanned;
     out.files_skipped = skipped;
+    out.inline_ignored = ignored;
     out.interrupted = interrupted;
     return out;
 }

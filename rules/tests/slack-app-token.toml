@@ -1,0 +1,10 @@
+positive = [
+    '''SLACK_APP_TOKEN=xapp-1-A{{upper:10}}-{{digit:13}}-{{hex:64}}''',
+    '''"xapp-1-A{{upper:10}}-{{digit:13}}-{{hex:64}}"''',
+    '''app: xapp-1-A{{upper:8}}-{{digit:12}}-{{hex:64}}''',
+]
+negative = [
+    '''xapp-1-abc''',
+    '''xapp-your-token''',
+    '''xapp-1-A{{upper:10}}-{{digit:13}}-{{hex:20}}''',
+]

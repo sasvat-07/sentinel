@@ -1,0 +1,10 @@
+positive = [
+    '''OPENAI_API_KEY=sk-{{alnum:20}}T3BlbkFJ{{alnum:20}}''',
+    '''openai.api_key = "sk-proj-{{alnum:74}}T3BlbkFJ{{alnum:74}}"''',
+    '''key: sk-svcacct-{{alnum:58}}T3BlbkFJ{{alnum:58}}''',
+]
+negative = [
+    '''sk-your-openai-key''',
+    '''sk-{{alnum:10}}''',
+    '''T3BlbkFJ''',
+]

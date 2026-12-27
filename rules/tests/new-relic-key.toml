@@ -1,0 +1,10 @@
+positive = [
+    '''NEW_RELIC_API_KEY=NRAK-{{upper:27}}''',
+    '''"{{hex:36}}NRAL"''',
+    '''api-key: NRAK-{{upper:27}}''',
+]
+negative = [
+    '''NRAK-{{upper:5}}''',
+    '''NRAK-YOURKEY''',
+    '''{{hex:10}}NRAL''',
+]

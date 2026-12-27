@@ -1,0 +1,10 @@
+positive = [
+    '''-----BEGIN RSA {{}}PRIVATE KEY-----''',
+    '''key = "-----BEGIN {{}}PRIVATE KEY-----\n{{b64:60}}"''',
+    '''-----BEGIN PGP {{}}PRIVATE KEY BLOCK-----''',
+]
+negative = [
+    '''-----BEGIN PUBLIC KEY-----''',
+    '''-----BEGIN CERTIFICATE-----''',
+    '''-----END PRIVATE KEY-----''',
+]

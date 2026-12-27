@@ -1,0 +1,10 @@
+positive = [
+    '''NOTION_TOKEN=ntn_{{alnum:46}}''',
+    '''"ntn_{{alnum:46}}"''',
+    '''auth: ntn_{{alnum:46}}''',
+]
+negative = [
+    '''ntn_{{alnum:5}}''',
+    '''ntn_your_token''',
+    '''ntn_{{alnum:80}}''',
+]

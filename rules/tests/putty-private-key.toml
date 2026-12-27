@@ -1,0 +1,10 @@
+positive = [
+    '''PuTTY-User-Key-File-2: ssh-rsa''',
+    '''PuTTY-User-Key-File-3: ssh-ed25519''',
+    '''PuTTY-User-Key-File-2: ecdsa-sha2-nistp256''',
+]
+negative = [
+    '''see PuTTY-User-Key-File-2: ssh-rsa''',
+    '''PuTTY-User-Key-File''',
+    '''Public-Lines: 6''',
+]

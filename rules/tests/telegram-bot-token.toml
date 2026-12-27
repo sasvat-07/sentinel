@@ -1,0 +1,10 @@
+positive = [
+    '''TELEGRAM_TOKEN={{digit:10}}:AA{{alnum:33}}''',
+    '''bot = Bot("{{digit:9}}:AA{{alnum:33}}")''',
+    '''https://api.telegram.org/bot {{digit:10}}:AA{{alnum:33}}''',
+]
+negative = [
+    '''{{digit:10}}:AA{{alnum:5}}''',
+    '''12:AA:BB:CC:DD:EE''',
+    '''{{digit:4}}:AA{{alnum:33}}''',
+]

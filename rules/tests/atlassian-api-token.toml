@@ -1,0 +1,10 @@
+positive = [
+    '''JIRA_TOKEN=ATATT3{{alnum:186}}''',
+    '''"ATATT3{{alnum:190}}"''',
+    '''token: ATATT3{{alnum:186}}''',
+]
+negative = [
+    '''ATATT3{{alnum:20}}''',
+    '''ATATT3...''',
+    '''ATATT{{alnum:20}}''',
+]

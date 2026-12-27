@@ -1,0 +1,10 @@
+positive = [
+    '''DD_API_KEY={{hex:32}}''',
+    '''datadog_app_key: "{{hex:40}}"''',
+    '''DATADOG_API_KEY='{{hex:32}}'''',
+]
+negative = [
+    '''DD_API_KEY=${DD_API_KEY}''',
+    '''DD_API_KEY=your_key''',
+    '''dd_version={{hex:32}}''',
+]

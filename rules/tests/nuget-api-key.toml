@@ -1,0 +1,10 @@
+positive = [
+    '''NUGET_KEY=oy2{{lower:43}}''',
+    '''dotnet nuget push x.nupkg -k oy2{{lower:43}}''',
+    '''"oy2{{lower:43}}"''',
+]
+negative = [
+    '''oy2{{lower:10}}''',
+    '''boy2{{lower:43}}''',
+    '''oy2{{lower:60}}''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''ANTHROPIC_API_KEY=sk-ant-api03-{{alnum:93}}AA''',
+    '''"sk-ant-admin01-{{alnum:93}}AA"''',
+    '''x-api-key: sk-ant-api03-{{alnum:93}}AA''',
+]
+negative = [
+    '''sk-ant-...''',
+    '''sk-ant-api03-your-key-here''',
+    '''sk-ant-api03-{{alnum:10}}''',
+]

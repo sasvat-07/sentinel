@@ -1,0 +1,10 @@
+positive = [
+    '''CARGO_REGISTRY_TOKEN=cio{{alnum:32}}''',
+    '''token = "cio{{alnum:32}}"''',
+    '''cargo login cio{{alnum:32}}''',
+]
+negative = [
+    '''cio{{alnum:5}}''',
+    '''socio{{alnum:32}}''',
+    '''cio{{alnum:50}}''',
+]

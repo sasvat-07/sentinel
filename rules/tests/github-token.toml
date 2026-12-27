@@ -1,0 +1,10 @@
+positive = [
+    '''GITHUB_TOKEN=ghp_{{alnum:36}}''',
+    '''"token": "github_pat_{{alnum:22}}_{{alnum:59}}"''',
+    '''git clone https://ghs_{{alnum:36}}@github.com/o/r''',
+]
+negative = [
+    '''ghp_{{alnum:10}}''',
+    '''ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx''',
+    '''ghx_{{alnum:36}}''',
+]

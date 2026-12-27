@@ -1,0 +1,10 @@
+positive = [
+    '''define('AUTH_KEY',         '{{alnum:30}} |{{alnum:32}}');''',
+    '''define( 'NONCE_SALT', '{{alnum:64}}' );''',
+    '''define("LOGGED_IN_KEY", "{{alnum:64}}");''',
+]
+negative = [
+    '''define('AUTH_KEY', 'put your unique phrase here');''',
+    '''define('AUTH_KEY', getenv('AUTH_KEY'));''',
+    '''define('DB_NAME', '{{alnum:40}}');''',
+]

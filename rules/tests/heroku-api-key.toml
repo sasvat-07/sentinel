@@ -1,0 +1,10 @@
+positive = [
+    '''HEROKU_API_KEY=HRKU-{{alnum:60}}''',
+    '''key: HRKU-{{hex:8}}-{{hex:4}}-{{hex:4}}-{{hex:4}}-{{hex:12}}''',
+    '''"HRKU-{{alnum:60}}"''',
+]
+negative = [
+    '''HRKU-{{alnum:10}}''',
+    '''HRKU-your-api-key-goes-here-xxxxxxxxxxxxxxx''',
+    '''HRK-{{alnum:60}}''',
+]
