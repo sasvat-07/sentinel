@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <cstring>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -228,12 +229,23 @@ void consider_candidate(const std::filesystem::path& full_path, const std::strin
     result.tasks.push_back(FileTask{full_path, display_path, size});
 }
 
+// Path of `dir` relative to its repository root ("" at the root, otherwise ending in '/'), or
+// nullopt outside a git work tree. Fingerprints include the file path, so display paths must not
+// depend on which subdirectory was scanned.
+std::optional<std::string> git_prefix(const std::filesystem::path& dir) {
+    auto top = run_subprocess({"git", "rev-parse", "--show-toplevel"}, dir);
+    if (!top || top.value().exit_code != 0) return std::nullopt;
+    auto res = run_subprocess({"git", "rev-parse", "--show-prefix"}, dir);
+    if (!res || res.value().exit_code != 0) return std::nullopt;
+    std::string prefix = std::move(res.value().stdout_data);
+    if (!prefix.empty() && prefix.back() == '\n') prefix.pop_back();
+    return prefix;
+}
+
 bool try_git_discover(const std::filesystem::path& target_dir, const ScanOptions& opt,
                       DiscoveryResult& result) {
-    auto top = run_subprocess({"git", "rev-parse", "--show-toplevel"}, target_dir);
-    if (!top || top.value().exit_code != 0) {
-        return false;
-    }
+    const auto prefix = git_prefix(target_dir);
+    if (!prefix) return false;
 
     auto ls = run_subprocess(
         {"git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"}, target_dir);
@@ -250,7 +262,7 @@ bool try_git_discover(const std::filesystem::path& target_dir, const ScanOptions
         if (len > 0) {
             const std::string rel = data.substr(start, len);
             const auto full = target_dir / rel;
-            consider_candidate(full, rel, opt, result);
+            consider_candidate(full, *prefix + rel, opt, result);
         }
         if (end == std::string::npos) break;
         start = end + 1;
@@ -401,7 +413,9 @@ Result<DiscoveryResult> discover_files(const std::filesystem::path& target_path,
 
     DiscoveryResult result;
     if (std::filesystem::is_regular_file(target_path, ec)) {
-        consider_candidate(target_path, target_path.filename().string(), opt, result);
+        const auto prefix = git_prefix(target_path.parent_path());
+        consider_candidate(target_path, prefix.value_or("") + target_path.filename().string(), opt,
+                           result);
         return Result<DiscoveryResult>::ok(std::move(result));
     }
 

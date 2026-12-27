@@ -102,6 +102,27 @@ TEST_CASE("CLI exit codes, JSON output, and default redaction", "[cli]") {
         REQUIRE(nlohmann::json::parse(third.value().stdout_data).contains("timings"));
     }
 
+    SECTION("fingerprint is the same from root, subdirectory, and single-file scans") {
+        TempDir tmp("fingerprint");
+        auto init = sentinel::run_subprocess({"git", "init", "-q"}, tmp.path);
+        REQUIRE(init.has_value());
+        REQUIRE(init.value().exit_code == 0);
+        const std::string aws = std::string("AK") + "IA" + "0123456789ABCDEF";
+        write_file(tmp.path / "src/app/cfg.py", "key = \"" + aws + "\"\n");
+
+        std::vector<std::string> fingerprints;
+        for (const char* target : {".", "src", "src/app", "src/app/cfg.py"}) {
+            auto res = sentinel::run_subprocess(
+                {bin, "scan", (tmp.path / target).string(), "--format", "json"});
+            REQUIRE(res.has_value());
+            auto doc = nlohmann::json::parse(res.value().stdout_data);
+            REQUIRE(doc["findings"].size() == 1);
+            REQUIRE(doc["findings"][0]["file"] == "src/app/cfg.py");
+            fingerprints.push_back(doc["findings"][0]["fingerprint"]);
+        }
+        for (const auto& fp : fingerprints) REQUIRE(fp == fingerprints.front());
+    }
+
     SECTION("missing path exits 2") {
         auto res = sentinel::run_subprocess({bin, "scan", "/nonexistent_sentinel_path_xyz"});
         REQUIRE(res.has_value());
