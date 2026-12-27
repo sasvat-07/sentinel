@@ -97,7 +97,8 @@ jobs:
       - name: Require 80% line coverage of core and detector
         run: |
           gcovr --root . --gcov-executable gcov-13 --filter src/core/ --filter src/detector/ \
-            --exclude-throw-branches --print-summary --fail-under-line 80 build/coverage
+            --exclude-throw-branches --print-summary --fail-under-line 80 \
+            build/coverage/CMakeFiles/sentinel_core.dir
 
   format:
     name: clang-format

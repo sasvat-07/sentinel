@@ -12,7 +12,8 @@ The presets `release`, `serial`, `asan-ubsan` and `tsan` work the same way. All 
 
 ```bash
 cmake --preset coverage && cmake --build --preset coverage && ctest --preset coverage
-gcovr --root . --filter src/core/ --filter src/detector/ build/coverage
+gcovr --root . --filter src/core/ --filter src/detector/ \
+  build/coverage/CMakeFiles/sentinel_core.dir
 ```
 
 CI fails if fewer than 80% of the lines in `src/core` and `src/detector` run during the tests.
