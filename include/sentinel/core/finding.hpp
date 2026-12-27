@@ -113,4 +113,7 @@ class StopFlag {
 // Deterministic ordering: (file, line, column, rule_id, fingerprint)
 void sort_findings(std::vector<Finding>& findings);
 
+// Deterministic ordering: (file, message)
+void sort_errors(std::vector<ScanError>& errors);
+
 }  // namespace sentinel

@@ -77,6 +77,7 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
     out.findings = std::move(local);
     out.errors = std::move(local_err);
     sort_findings(out.findings);
+    sort_errors(out.errors);
     out.timings.merge_sort_s = par_now() - merge_t0;
 
     out.bytes_scanned = bytes;

@@ -5,6 +5,7 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <vector>
 
 #include "sentinel/git/subprocess.hpp"
 
@@ -80,6 +81,25 @@ TEST_CASE("CLI exit codes, JSON output, and default redaction", "[cli]") {
         auto help = sentinel::run_subprocess({bin, "scan", "--help"});
         REQUIRE(help.has_value());
         REQUIRE(help.value().exit_code == 0);
+    }
+
+    SECTION("JSON is byte-identical across runs and has timings only with --timing") {
+        TempDir tmp("stable");
+        const std::string aws = std::string("AK") + "IA" + "0123456789ABCDEF";
+        write_file(tmp.path / "a.py", "key = \"" + aws + "\"\n");
+        const std::vector<std::string> cmd{bin, "scan", tmp.path.string(), "--format", "json"};
+        auto first = sentinel::run_subprocess(cmd);
+        auto second = sentinel::run_subprocess(cmd);
+        REQUIRE(first.has_value());
+        REQUIRE(second.has_value());
+        REQUIRE(first.value().stdout_data == second.value().stdout_data);
+        REQUIRE_FALSE(nlohmann::json::parse(first.value().stdout_data).contains("timings"));
+
+        auto timed = cmd;
+        timed.push_back("--timing");
+        auto third = sentinel::run_subprocess(timed);
+        REQUIRE(third.has_value());
+        REQUIRE(nlohmann::json::parse(third.value().stdout_data).contains("timings"));
     }
 
     SECTION("missing path exits 2") {

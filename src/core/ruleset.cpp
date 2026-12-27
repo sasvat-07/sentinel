@@ -71,6 +71,13 @@ void sort_findings(std::vector<Finding>& findings) {
     });
 }
 
+void sort_errors(std::vector<ScanError>& errors) {
+    std::sort(errors.begin(), errors.end(), [](const ScanError& a, const ScanError& b) {
+        if (a.file != b.file) return a.file < b.file;
+        return a.message < b.message;
+    });
+}
+
 void Pcre2CodeDeleter::operator()(pcre2_real_code_8* p) const noexcept {
     if (p) pcre2_code_free(p);
 }

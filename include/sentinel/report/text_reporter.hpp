@@ -10,6 +10,8 @@ namespace sentinel {
 struct ReportOptions {
     bool redact = true;
     std::size_t redact_visible_chars = 4;
+    // JSON only. Off by default so identical scans produce byte-identical reports.
+    bool include_timings = false;
 };
 
 std::string format_text_report(const ScanResult& result, const ReportOptions& opt = {});
