@@ -23,9 +23,11 @@ class KeywordMatcher {
    private:
     std::array<std::uint16_t, 256> byte_class_{};  // 0 = byte occurs in no keyword
     std::uint32_t classes_ = 1;
-    std::vector<std::uint32_t> next_;                 // state * classes_ + class -> state
-    std::vector<std::vector<std::uint32_t>> output_;  // state -> groups that end here
-    std::vector<std::uint8_t> has_output_;
+    // A state is stored as the offset of its row in next_, so a step is one addition and one load.
+    // States where a keyword ends come last, from first_output_ on.
+    std::vector<std::uint32_t> next_;                 // row offset + class -> row offset
+    std::vector<std::vector<std::uint32_t>> output_;  // (row - first_output_) / classes_ -> groups
+    std::uint32_t first_output_ = 0;
 };
 
 }  // namespace sentinel

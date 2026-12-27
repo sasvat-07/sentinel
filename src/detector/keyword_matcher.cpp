@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 
 namespace sentinel {
 
@@ -61,23 +62,44 @@ KeywordMatcher::KeywordMatcher(const std::vector<std::vector<std::string>>& grou
             }
         }
     }
-    has_output_.resize(output_.size());
-    for (std::size_t s = 0; s < output_.size(); ++s) {
-        auto& out = output_[s];
+
+    // Renumber: states without output first, then those with output.
+    const auto count = static_cast<std::uint32_t>(output_.size());
+    std::vector<std::uint32_t> row(count);
+    std::uint32_t used = 0;
+    for (const bool with_output : {false, true}) {
+        if (with_output) first_output_ = used;
+        for (std::uint32_t s = 0; s < count; ++s) {
+            if (output_[s].empty() == with_output) continue;
+            row[s] = used;
+            used += classes_;
+        }
+    }
+    std::vector<std::uint32_t> next(next_.size());
+    std::vector<std::vector<std::uint32_t>> output((used - first_output_) / classes_);
+    for (std::uint32_t s = 0; s < count; ++s) {
+        for (std::uint32_t c = 0; c < classes_; ++c) {
+            next[row[s] + c] = row[next_[std::size_t{s} * classes_ + c]];
+        }
+        if (row[s] < first_output_) continue;
+        auto& out = output[(row[s] - first_output_) / classes_];
+        out = std::move(output_[s]);
         std::sort(out.begin(), out.end());
         out.erase(std::unique(out.begin(), out.end()), out.end());
-        has_output_[s] = out.empty() ? 0 : 1;
     }
+    next_ = std::move(next);
+    output_ = std::move(output);
 }
 
 bool KeywordMatcher::match(std::string_view text, std::vector<std::uint8_t>& hits) const {
-    if (output_.size() <= 1) return false;
+    if (output_.empty()) return false;
     bool any = false;
-    std::uint32_t state = 0;
+    const std::uint32_t* const next = next_.data();
+    std::uint32_t row = 0;  // the root never has output, so it is always row 0
     for (const char c : text) {
-        state = next_[std::size_t{state} * classes_ + byte_class_[static_cast<unsigned char>(c)]];
-        if (has_output_[state]) {
-            for (const std::uint32_t g : output_[state]) hits[g] = 1;
+        row = next[row + byte_class_[static_cast<unsigned char>(c)]];
+        if (row >= first_output_) {
+            for (const std::uint32_t g : output_[(row - first_output_) / classes_]) hits[g] = 1;
             any = true;
         }
     }
