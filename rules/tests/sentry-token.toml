@@ -1,0 +1,10 @@
+positive = [
+    '''SENTRY_AUTH_TOKEN=sntryu_{{hex:64}}''',
+    '''"sntrys_{{alnum:120}}_{{alnum:43}}"''',
+    '''token: sntryu_{{hex:64}}''',
+]
+negative = [
+    '''sntryu_{{hex:8}}''',
+    '''sntrys_token''',
+    '''sntryx_{{hex:64}}''',
+]

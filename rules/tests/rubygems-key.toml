@@ -1,0 +1,10 @@
+positive = [
+    ''':rubygems_api_key: rubygems_{{hex:48}}''',
+    '''GEM_KEY=rubygems_{{hex:48}}''',
+    '''"rubygems_{{hex:48}}"''',
+]
+negative = [
+    '''rubygems_{{hex:10}}''',
+    '''rubygems_version = 3''',
+    '''rubygems_{{hex:70}}''',
+]

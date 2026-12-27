@@ -1,0 +1,10 @@
+positive = [
+    '''TWILIO_API_KEY=SK{{hex:32}}''',
+    '''"SK{{hex:32}}"''',
+    '''apiKey: SK{{hex:32}}''',
+]
+negative = [
+    '''SK{{hex:10}}''',
+    '''SK{{hex:50}}''',
+    '''DISK{{hex:32}}''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''token = "{{alnum:14}}.atlasv1.{{alnum:67}}"''',
+    '''TFE_TOKEN={{alnum:14}}.atlasv1.{{alnum:60}}''',
+    '''credentials: {{alnum:14}}.atlasv1.{{alnum:67}}''',
+]
+negative = [
+    '''{{alnum:14}}.atlasv1.{{alnum:10}}''',
+    '''{{alnum:3}}.atlasv1.{{alnum:67}}''',
+    '''xxxxxxxxxxxxxx.atlasv1.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''SQUARE_TOKEN=EAAA{{alnum:60}}''',
+    '''"sq0csp-{{alnum:43}}"''',
+    '''token: sq0atp-{{alnum:22}}''',
+]
+negative = [
+    '''EAAA{{alnum:10}}''',
+    '''sq0idp-{{alnum:22}}''',
+    '''sq0csp-{{alnum:5}}''',
+]

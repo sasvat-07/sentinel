@@ -1,0 +1,10 @@
+positive = [
+    '''SUPABASE_ACCESS_TOKEN=sbp_{{hex:40}}''',
+    '''"sb_secret_{{alnum:22}}_{{alnum:8}}"''',
+    '''token: sbp_{{hex:40}}''',
+]
+negative = [
+    '''sbp_{{hex:5}}''',
+    '''sb_publishable_{{alnum:31}}''',
+    '''sbp_{{hex:60}}''',
+]

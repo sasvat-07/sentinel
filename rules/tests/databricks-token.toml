@@ -1,0 +1,10 @@
+positive = [
+    '''DATABRICKS_TOKEN=dapi{{hex:32}}''',
+    '''token = "dapi{{hex:32}}-2"''',
+    ''''dapi{{hex:32}}'''',
+]
+negative = [
+    '''dapi{{hex:10}}''',
+    '''dapi_version = 3''',
+    '''dapi{{hex:50}}''',
+]

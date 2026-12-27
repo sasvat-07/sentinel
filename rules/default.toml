@@ -1,5 +1,8 @@
-# Built-in rules and allowlist, embedded into the binary at build time.
-# Same format as a user's sentinel.toml. See docs/configuration.md.
+# Built-in rules, embedded into the binary at build time. Same format as a user's sentinel.toml
+# (see docs/configuration.md). Every rule needs fixtures in rules/tests/<id>.toml.
+#
+# Written for Sentinel from publicly documented credential formats. Rules tagged "generic" rely on
+# the variable name; they run last and give way to specific rules.
 
 [[rules]]
 id = "aws-access-key-id"
@@ -11,12 +14,575 @@ tags = ["cloud", "aws"]
 severity = "critical"
 
 [[rules]]
+id = "aws-secret-access-key"
+description = "AWS secret access key"
+regex = '''(?i)aws.{0,24}?(?:secret|sk).{0,24}?["']?\s*(?:=>|[:=])\s*["']?([A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])'''
+secret_group = 1
+keywords = ["aws"]
+tags = ["cloud", "aws"]
+severity = "critical"
+entropy_min = 3.5
+
+[[rules]]
+id = "aws-session-token"
+description = "AWS session token"
+regex = '''(?i)aws_?session_?token["']?\s*[:=]\s*["']?([A-Za-z0-9/+]{100,}={0,2})'''
+secret_group = 1
+keywords = ["session_token", "sessiontoken"]
+tags = ["cloud", "aws"]
+severity = "high"
+
+[[rules]]
+id = "gcp-api-key"
+description = "Google API key"
+regex = '''\b(AIza[A-Za-z0-9_-]{35})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["aiza"]
+tags = ["cloud", "gcp"]
+severity = "high"
+
+[[rules]]
+id = "gcp-oauth-client-secret"
+description = "Google OAuth client secret"
+regex = '''\b(GOCSPX-[A-Za-z0-9_-]{28})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["gocspx-"]
+tags = ["cloud", "gcp"]
+severity = "critical"
+
+[[rules]]
+id = "gcp-oauth-access-token"
+description = "Google OAuth access token"
+regex = '''\b(ya29\.[A-Za-z0-9_-]{40,})'''
+secret_group = 1
+keywords = ["ya29."]
+tags = ["cloud", "gcp"]
+severity = "high"
+
+[[rules]]
+id = "gcp-service-account-key"
+description = "Google service account key file"
+regex = '''"private_key_id"\s*:\s*"([a-f0-9]{40})"'''
+secret_group = 1
+keywords = ["private_key_id"]
+tags = ["cloud", "gcp"]
+severity = "critical"
+
+[[rules]]
+id = "azure-storage-account-key"
+description = "Azure storage account key"
+regex = '''(?i)(?:AccountKey|storage_?(?:account_?)?key)["\']?\s*[:=]\s*["\']?([A-Za-z0-9+/]{86}==)'''
+secret_group = 1
+keywords = ["accountkey", "storage_key", "storagekey", "account_key"]
+tags = ["cloud", "azure"]
+severity = "critical"
+
+[[rules]]
+id = "azure-client-secret"
+description = "Microsoft Entra client secret"
+regex = '''(?<![A-Za-z0-9_~.-])([A-Za-z0-9_~.]{3}\dQ~[A-Za-z0-9_~.-]{31,34})(?![A-Za-z0-9_~.-])'''
+secret_group = 1
+keywords = ["q~"]
+tags = ["cloud", "azure"]
+severity = "critical"
+
+[[rules]]
+id = "azure-sas-signature"
+description = "Azure shared access signature"
+regex = '''[?&;]sig=([A-Za-z0-9%/+]{43,70}(?:%3[Dd]|=))'''
+secret_group = 1
+keywords = ["sig="]
+tags = ["cloud", "azure"]
+severity = "high"
+
+[[rules]]
+id = "digitalocean-token"
+description = "DigitalOcean token"
+regex = '''\b(do[opr]_v1_[a-f0-9]{64})\b'''
+secret_group = 1
+keywords = ["dop_v1_", "doo_v1_", "dor_v1_"]
+tags = ["cloud"]
+severity = "critical"
+
+[[rules]]
+id = "alibaba-access-key-id"
+description = "Alibaba Cloud access key ID"
+regex = '''\b(LTAI[A-Za-z0-9]{16,20})\b'''
+secret_group = 1
+keywords = ["ltai"]
+tags = ["cloud"]
+severity = "high"
+
+[[rules]]
+id = "heroku-api-key"
+description = "Heroku API key"
+regex = '''\b(HRKU-[A-Za-z0-9_-]{36,64})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["hrku-"]
+tags = ["cloud"]
+severity = "high"
+
+[[rules]]
+id = "cloudflare-origin-ca-key"
+description = "Cloudflare origin CA key"
+regex = '''\b(v1\.0-[a-f0-9]{24}-[a-f0-9]{146})\b'''
+secret_group = 1
+keywords = ["v1.0-"]
+tags = ["cloud"]
+severity = "critical"
+
+[[rules]]
+id = "terraform-cloud-token"
+description = "Terraform Cloud token"
+regex = '''\b([A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,70})(?![A-Za-z0-9_=-])'''
+secret_group = 1
+keywords = [".atlasv1."]
+tags = ["cloud"]
+severity = "critical"
+
+[[rules]]
+id = "hashicorp-vault-token"
+description = "HashiCorp Vault token"
+regex = '''\b(hv[sbr]\.[A-Za-z0-9_-]{24,})'''
+secret_group = 1
+keywords = ["hvs.", "hvb.", "hvr."]
+tags = ["cloud"]
+severity = "critical"
+
+[[rules]]
+id = "databricks-token"
+description = "Databricks access token"
+regex = '''\b(dapi[a-f0-9]{32}(?:-\d)?)\b'''
+secret_group = 1
+keywords = ["dapi"]
+tags = ["cloud"]
+severity = "critical"
+
+[[rules]]
+id = "pulumi-token"
+description = "Pulumi access token"
+regex = '''\b(pul-[a-f0-9]{40})\b'''
+secret_group = 1
+keywords = ["pul-"]
+tags = ["cloud"]
+severity = "high"
+
+[[rules]]
+id = "doppler-token"
+description = "Doppler token"
+regex = '''\b(dp\.(?:pt|st|ct|sa|scim|audit)\.(?:[a-z0-9_-]{2,35}\.)?[A-Za-z0-9]{40,44})\b'''
+secret_group = 1
+keywords = ["dp.pt.", "dp.st.", "dp.ct.", "dp.sa.", "dp.scim.", "dp.audit."]
+tags = ["cloud"]
+severity = "critical"
+
+[[rules]]
 id = "github-token"
-description = "GitHub personal access or OAuth token"
-regex = '''\b((?:gh[pousr]_[A-Za-z0-9]{36})|(?:github_pat_[A-Za-z0-9_]{22,255}))\b'''
+description = "GitHub token"
+regex = '''\b((?:gh[pousr]_[A-Za-z0-9]{36,255})|(?:github_pat_[A-Za-z0-9_]{22,255}))\b'''
 secret_group = 1
 keywords = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]
 tags = ["vcs", "github"]
+severity = "critical"
+
+[[rules]]
+id = "gitlab-token"
+description = "GitLab access, runner, deploy or trigger token"
+regex = '''\b(gl(?:pat|rt|dt|cbt|ptt|agent|oas|soat|imt|ft)-[A-Za-z0-9_.-]{20,300})'''
+secret_group = 1
+keywords = ["glpat-", "glrt-", "gldt-", "glcbt-", "glptt-", "glagent-", "gloas-", "glsoat-", "glimt-", "glft-"]
+tags = ["vcs", "gitlab"]
+severity = "critical"
+
+[[rules]]
+id = "bitbucket-app-password"
+description = "Bitbucket app password"
+regex = '''\b(ATBB[A-Za-z0-9_=.-]{32,})'''
+secret_group = 1
+keywords = ["atbb"]
+tags = ["vcs"]
+severity = "critical"
+
+[[rules]]
+id = "atlassian-api-token"
+description = "Atlassian API token"
+regex = '''\b(ATATT3[A-Za-z0-9_=-]{180,})'''
+secret_group = 1
+keywords = ["atatt3"]
+tags = ["vcs"]
+severity = "critical"
+
+[[rules]]
+id = "npm-token"
+description = "npm access token"
+regex = '''\b(npm_[A-Za-z0-9]{36})\b'''
+secret_group = 1
+keywords = ["npm_"]
+tags = ["registry"]
+severity = "critical"
+
+[[rules]]
+id = "npmrc-auth"
+description = "npm registry credential in .npmrc"
+regex = '''(?i):_(?:authToken|auth|password)\s*=\s*"?([A-Za-z0-9+/=_-]{16,})'''
+secret_group = 1
+keywords = ["_auth", "_password"]
+tags = ["registry", "generic"]
+severity = "high"
+
+[[rules]]
+id = "pypi-token"
+description = "PyPI API token"
+regex = '''\b(pypi-AgE[A-Za-z0-9_-]{60,})'''
+secret_group = 1
+keywords = ["pypi-age"]
+tags = ["registry"]
+severity = "critical"
+
+[[rules]]
+id = "rubygems-key"
+description = "RubyGems API key"
+regex = '''\b(rubygems_[a-f0-9]{48})\b'''
+secret_group = 1
+keywords = ["rubygems_"]
+tags = ["registry"]
+severity = "critical"
+
+[[rules]]
+id = "docker-hub-token"
+description = "Docker Hub access token"
+regex = '''\b(dckr_(?:pat|oat)_[A-Za-z0-9_-]{27,32})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["dckr_pat_", "dckr_oat_"]
+tags = ["registry"]
+severity = "critical"
+
+[[rules]]
+id = "nuget-api-key"
+description = "NuGet API key"
+regex = '''\b(oy2[a-z0-9]{43})\b'''
+secret_group = 1
+keywords = ["oy2"]
+tags = ["registry"]
+severity = "critical"
+
+[[rules]]
+id = "crates-io-token"
+description = "crates.io API token"
+regex = '''\b(cio[A-Za-z0-9]{32})\b'''
+secret_group = 1
+keywords = ["cio"]
+tags = ["registry"]
+severity = "critical"
+entropy_min = 3.5
+
+[[rules]]
+id = "slack-token"
+description = "Slack token"
+regex = '''\b(xox[abeoprs](?:\.xox[bp])?-[A-Za-z0-9-]{10,250})'''
+secret_group = 1
+keywords = ["xoxa", "xoxb", "xoxe", "xoxo", "xoxp", "xoxr", "xoxs"]
+tags = ["messaging"]
+severity = "critical"
+entropy_min = 2.8
+
+[[rules]]
+id = "slack-app-token"
+description = "Slack app-level token"
+regex = '''\b(xapp-\d-[A-Z0-9]{8,14}-\d{10,14}-[a-f0-9]{64})\b'''
+secret_group = 1
+keywords = ["xapp-"]
+tags = ["messaging"]
+severity = "critical"
+
+[[rules]]
+id = "slack-webhook"
+description = "Slack incoming webhook URL"
+regex = '''(https://hooks\.slack\.com/(?:services/T[A-Z0-9]{6,12}/B[A-Z0-9]{6,12}/[A-Za-z0-9]{24}|(?:workflows|triggers)/[A-Za-z0-9/]{40,90}))'''
+secret_group = 1
+keywords = ["hooks.slack.com"]
+tags = ["messaging"]
+severity = "high"
+
+[[rules]]
+id = "discord-bot-token"
+description = "Discord bot token"
+regex = '''\b([MNO][A-Za-z0-9_-]{23,27}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,38})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["discord", "bot", "token", "client.login"]
+tags = ["messaging"]
+severity = "critical"
+entropy_min = 3.5
+
+[[rules]]
+id = "discord-webhook"
+description = "Discord webhook URL"
+regex = '''(https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d{17,20}/[A-Za-z0-9_-]{60,72})'''
+secret_group = 1
+keywords = ["webhooks/"]
+tags = ["messaging"]
+severity = "high"
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Telegram bot token"
+regex = '''(?<![A-Za-z0-9])(\d{8,10}:AA[A-Za-z0-9_-]{33})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = [":aa"]
+tags = ["messaging"]
+severity = "critical"
+
+[[rules]]
+id = "twilio-api-key"
+description = "Twilio API key"
+regex = '''\b(SK[a-f0-9]{32})\b'''
+secret_group = 1
+keywords = ["twilio", "sk"]
+tags = ["messaging"]
+severity = "high"
+entropy_min = 3.0
+
+[[rules]]
+id = "twilio-auth-token"
+description = "Twilio auth token"
+regex = '''(?i)twilio.{0,24}?(?:auth|token|secret).{0,12}?[:=]\s*["\']?([a-f0-9]{32})\b'''
+secret_group = 1
+keywords = ["twilio"]
+tags = ["messaging"]
+severity = "critical"
+
+[[rules]]
+id = "sendgrid-api-key"
+description = "SendGrid API key"
+regex = '''\b(SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["sg."]
+tags = ["messaging"]
+severity = "critical"
+
+[[rules]]
+id = "mailgun-api-key"
+description = "Mailgun API key"
+regex = '''\b(key-[a-f0-9]{32})\b'''
+secret_group = 1
+keywords = ["key-"]
+tags = ["messaging"]
+severity = "high"
+
+[[rules]]
+id = "mailchimp-api-key"
+description = "Mailchimp API key"
+regex = '''\b([a-f0-9]{32}-us\d{1,2})\b'''
+secret_group = 1
+keywords = ["-us"]
+tags = ["messaging"]
+severity = "high"
+
+[[rules]]
+id = "stripe-secret-key"
+description = "Stripe live secret or restricted key"
+regex = '''\b((?:sk|rk)_live_[A-Za-z0-9]{16,247})\b'''
+secret_group = 1
+keywords = ["sk_live_", "rk_live_"]
+tags = ["payments"]
+severity = "critical"
+
+[[rules]]
+id = "stripe-test-key"
+description = "Stripe test-mode secret key"
+regex = '''\b((?:sk|rk)_test_[A-Za-z0-9]{16,247})\b'''
+secret_group = 1
+keywords = ["sk_test_", "rk_test_"]
+tags = ["payments"]
+severity = "low"
+
+[[rules]]
+id = "stripe-webhook-secret"
+description = "Stripe webhook signing secret"
+regex = '''\b(whsec_[A-Za-z0-9+/]{32,64}={0,2})'''
+secret_group = 1
+keywords = ["whsec_"]
+tags = ["payments"]
+severity = "high"
+
+[[rules]]
+id = "square-token"
+description = "Square access token or secret"
+regex = '''\b(EAAA[A-Za-z0-9_-]{60}|sq0(?:atp-[A-Za-z0-9_-]{22}|csp-[A-Za-z0-9_-]{43}))(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["eaaa", "sq0atp-", "sq0csp-"]
+tags = ["payments"]
+severity = "critical"
+
+[[rules]]
+id = "shopify-token"
+description = "Shopify access token or secret"
+regex = '''\b(shp(?:at|ca|pa|ss|tka)_[a-fA-F0-9]{32})\b'''
+secret_group = 1
+keywords = ["shpat_", "shpca_", "shppa_", "shpss_", "shptka_"]
+tags = ["payments"]
+severity = "critical"
+
+[[rules]]
+id = "braintree-access-token"
+description = "Braintree access token"
+regex = '''(access_token\$production\$[a-z0-9]{16}\$[a-f0-9]{32})\b'''
+secret_group = 1
+keywords = ["access_token$production"]
+tags = ["payments"]
+severity = "critical"
+
+[[rules]]
+id = "openai-api-key"
+description = "OpenAI API key"
+regex = '''\b(sk-(?:(?:proj|svcacct|admin)-)?[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,})'''
+secret_group = 1
+keywords = ["t3blbkfj"]
+tags = ["ai"]
+severity = "critical"
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API key"
+regex = '''\b(sk-ant-[a-z]+\d{2}-[A-Za-z0-9_-]{80,})'''
+secret_group = 1
+keywords = ["sk-ant-"]
+tags = ["ai"]
+severity = "critical"
+
+[[rules]]
+id = "huggingface-token"
+description = "Hugging Face token"
+regex = '''\b((?:hf|api_org)_[A-Za-z0-9]{34})\b'''
+secret_group = 1
+keywords = ["hf_", "api_org_"]
+tags = ["ai"]
+severity = "high"
+
+[[rules]]
+id = "groq-api-key"
+description = "Groq API key"
+regex = '''\b(gsk_[A-Za-z0-9]{52})\b'''
+secret_group = 1
+keywords = ["gsk_"]
+tags = ["ai"]
+severity = "high"
+
+[[rules]]
+id = "replicate-api-token"
+description = "Replicate API token"
+regex = '''\b(r8_[A-Za-z0-9]{37})\b'''
+secret_group = 1
+keywords = ["r8_"]
+tags = ["ai"]
+severity = "high"
+
+[[rules]]
+id = "sentry-token"
+description = "Sentry auth token"
+regex = '''\b(sntryu_[a-f0-9]{64}|sntrys_[A-Za-z0-9+/=_-]{60,})'''
+secret_group = 1
+keywords = ["sntryu_", "sntrys_"]
+tags = ["monitoring"]
+severity = "high"
+
+[[rules]]
+id = "new-relic-key"
+description = "New Relic user or ingest key"
+regex = '''\b(NRAK-[A-Z0-9]{27}|[a-f0-9]{36}NRAL)\b'''
+secret_group = 1
+keywords = ["nrak-", "nral"]
+tags = ["monitoring"]
+severity = "high"
+
+[[rules]]
+id = "datadog-key"
+description = "Datadog API or application key"
+regex = '''(?i)(?:datadog|\bdd)_?(?:api|app|application)?_?key["\']?\s*[:=]\s*["\']?([a-f0-9]{40}|[a-f0-9]{32})\b'''
+secret_group = 1
+keywords = ["datadog", "dd_"]
+tags = ["monitoring"]
+severity = "high"
+
+[[rules]]
+id = "grafana-token"
+description = "Grafana service account or cloud token"
+regex = '''\b(glsa_[A-Za-z0-9]{32}_[a-f0-9]{8}|glc_[A-Za-z0-9+/=]{60,400})'''
+secret_group = 1
+keywords = ["glsa_", "glc_"]
+tags = ["monitoring"]
+severity = "high"
+
+[[rules]]
+id = "dynatrace-token"
+description = "Dynatrace API token"
+regex = '''\b(dt0[a-z]\d{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64})\b'''
+secret_group = 1
+keywords = ["dt0"]
+tags = ["monitoring"]
+severity = "high"
+
+[[rules]]
+id = "linear-api-key"
+description = "Linear API key"
+regex = '''\b(lin_api_[A-Za-z0-9]{40})\b'''
+secret_group = 1
+keywords = ["lin_api_"]
+tags = ["saas"]
+severity = "high"
+
+[[rules]]
+id = "notion-token"
+description = "Notion integration token"
+regex = '''\b(ntn_[A-Za-z0-9]{40,50})\b'''
+secret_group = 1
+keywords = ["ntn_"]
+tags = ["saas"]
+severity = "high"
+
+[[rules]]
+id = "postman-api-key"
+description = "Postman API key"
+regex = '''\b(PMAK-[a-f0-9]{24}-[a-f0-9]{34})\b'''
+secret_group = 1
+keywords = ["pmak-"]
+tags = ["saas"]
+severity = "high"
+
+[[rules]]
+id = "figma-token"
+description = "Figma personal access token"
+regex = '''\b(figd_[A-Za-z0-9_-]{40,44})(?![A-Za-z0-9_-])'''
+secret_group = 1
+keywords = ["figd_"]
+tags = ["saas"]
+severity = "high"
+
+[[rules]]
+id = "airtable-token"
+description = "Airtable personal access token"
+regex = '''\b(pat[A-Za-z0-9]{14}\.[a-f0-9]{64})\b'''
+secret_group = 1
+keywords = ["airtable", "token", "pat", "key"]
+tags = ["saas"]
+severity = "high"
+
+[[rules]]
+id = "planetscale-token"
+description = "PlanetScale token or password"
+regex = '''\b(pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_.-]{32,64})'''
+secret_group = 1
+keywords = ["pscale_"]
+tags = ["database"]
+severity = "critical"
+
+[[rules]]
+id = "supabase-token"
+description = "Supabase access token or secret key"
+regex = '''\b(sbp_[a-f0-9]{40}|sb_secret_[A-Za-z0-9_-]{30,50})\b'''
+secret_group = 1
+keywords = ["sbp_", "sb_secret_"]
+tags = ["database"]
 severity = "critical"
 
 [[rules]]
@@ -24,8 +590,73 @@ id = "pem-private-key"
 description = "PEM-encoded private key header"
 regex = '''-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----'''
 keywords = ["private key"]
-tags = ["crypto", "key"]
+tags = ["crypto"]
 severity = "critical"
 
-[allowlist]
-stopwords = ["changeme", "your-key", "your_api_key", "replace-me"]
+[[rules]]
+id = "age-secret-key"
+description = "age encryption secret key"
+regex = '''\b(AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58})\b'''
+secret_group = 1
+keywords = ["age-secret-key-1"]
+tags = ["crypto"]
+severity = "critical"
+
+[[rules]]
+id = "jwt"
+description = "JSON Web Token"
+regex = '''\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,})'''
+secret_group = 1
+keywords = ["eyj"]
+tags = ["token"]
+severity = "medium"
+
+[[rules]]
+id = "database-url-password"
+description = "Password in a database URL"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql|sqlserver|cockroachdb|clickhouse)(?:\+[a-z0-9]+)?://[^\s:/@"'<>]*:([^\s@/"'<>]{3,})@[^\s"'<>]+'''
+secret_group = 1
+keywords = ["://"]
+tags = ["database", "generic"]
+severity = "high"
+
+[[rules]]
+id = "url-credentials"
+description = "Password in a URL"
+regex = '''(?i)\b(?:https?|ftps?|sftp|ssh|smtps?|ldaps?)://[^\s:/@"'<>?#]+:([^\s@/"'<>?#]{6,})@[A-Za-z0-9\[]'''
+secret_group = 1
+keywords = ["://"]
+tags = ["url", "generic"]
+severity = "medium"
+
+[[rules]]
+id = "authorization-header"
+description = "Credential in an Authorization header"
+regex = '''(?i)\bauthorization["']?\s*[:=,]\s*["'`]?(?:bearer|basic|token)\s+([A-Za-z0-9+/_.=~-]{16,})'''
+secret_group = 1
+keywords = ["authorization"]
+tags = ["generic"]
+severity = "medium"
+confidence = 0.7
+entropy_min = 3.0
+
+[[rules]]
+id = "generic-secret"
+description = "Secret assigned to a telling name"
+regex = '''(?i)(?:secret|token|api_?-?key|access_?-?key|auth_?-?key|private_?-?key|encryption_?-?key|signing_?-?key|master_?-?key|credentials?)[A-Za-z0-9_]{0,16}["'\]]{0,2}\s*(?::\s*(?:str|string)\s*=|=>|:=|[:=])\s*(?|["'`]([^\s"'`]{8,200})["'`]|([A-Za-z0-9_+/=.~!@#$%^&*-]{12,200})(?=\s*(?:[;,#]|$)))'''
+secret_group = 1
+keywords = ["secret", "token", "key", "credential"]
+tags = ["generic"]
+severity = "medium"
+confidence = 0.6
+entropy_min = 3.0
+
+[[rules]]
+id = "generic-password"
+description = "Hardcoded password"
+regex = '''(?i)(?:password|passwd|passphrase|\bpwd|_pwd|_pass)[0-9_]{0,3}["'\]]{0,2}\s*(?::\s*(?:str|string)\s*=|=>|:=|[:=])\s*(?|["'`]([^\s"'`]{4,128})["'`]|([^\s"'`(){}<>,;]{6,128})(?=\s*(?:[;,#]|$)))'''
+secret_group = 1
+keywords = ["passw", "passphrase", "pwd", "_pass"]
+tags = ["generic"]
+severity = "medium"
+confidence = 0.6

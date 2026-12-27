@@ -1,0 +1,10 @@
+positive = [
+    '''SLACK_TOKEN=xoxb-{{digit:12}}-{{digit:12}}-{{alnum:24}}''',
+    '''"xoxp-{{digit:11}}-{{digit:11}}-{{digit:12}}-{{hex:32}}"''',
+    '''token: xoxe.xoxp-1-{{alnum:160}}''',
+]
+negative = [
+    '''xoxb-your-token-here''',
+    '''xoxb-xxxxxxxxxxxx-xxxxxxxxxxxx''',
+    '''xoxz-{{digit:12}}-{{alnum:24}}''',
+]

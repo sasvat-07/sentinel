@@ -1,0 +1,10 @@
+positive = [
+    '''POSTMAN_API_KEY=PMAK-{{hex:24}}-{{hex:34}}''',
+    '''"PMAK-{{hex:24}}-{{hex:34}}"''',
+    '''X-Api-Key: PMAK-{{hex:24}}-{{hex:34}}''',
+]
+negative = [
+    '''PMAK-{{hex:24}}''',
+    '''PMAK-your-key''',
+    '''PMAK-{{hex:5}}-{{hex:34}}''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''DefaultEndpointsProtocol=https;AccountName=acct;AccountKey={{b64:86}}==;EndpointSuffix=core.windows.net''',
+    '''AZURE_STORAGE_KEY="{{b64:86}}=="''',
+    '''storage_account_key: {{b64:86}}==''',
+]
+negative = [
+    '''AccountKey={{b64:40}}==''',
+    '''AccountKey=<your-account-key>''',
+    '''hash = {{b64:86}}==''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''BT=access_token$production${{lower:16}}${{hex:32}}''',
+    '''"access_token$production${{lower:16}}${{hex:32}}"''',
+    '''token: access_token$production${{lower:16}}${{hex:32}}''',
+]
+negative = [
+    '''access_token$sandbox${{lower:16}}${{hex:32}}''',
+    '''access_token$production$abc''',
+    '''access_token = production''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''aws_session_token = {{b64:200}}''',
+    '''AWS_SESSION_TOKEN="{{b64:160}}=="''',
+    '''"awsSessionToken": "{{b64:300}}"''',
+]
+negative = [
+    '''aws_session_token = {{b64:20}}''',
+    '''aws_session_token = ${AWS_SESSION_TOKEN}''',
+    '''session_token = {{hex:32}}''',
+]

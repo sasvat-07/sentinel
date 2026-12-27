@@ -1,0 +1,10 @@
+positive = [
+    '''Authorization: Bearer ya29.{{alnum:120}}''',
+    '''token = "ya29.{{alnum:60}}"''',
+    '''access_token=ya29.{{alnum:160}}''',
+]
+negative = [
+    '''ya29.short''',
+    '''ya29.{{alnum:20}}''',
+    '''ya29.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx''',
+]

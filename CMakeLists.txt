@@ -181,6 +181,9 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_baseline.cpp
         tests/test_staged.cpp
         tests/test_hook.cpp
+        tests/test_rules.cpp
+        tests/test_context.cpp
+        tests/test_policy.cpp
         tests/test_cli.cpp
     )
 

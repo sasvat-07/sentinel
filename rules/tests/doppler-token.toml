@@ -1,0 +1,10 @@
+positive = [
+    '''DOPPLER_TOKEN=dp.pt.{{alnum:43}}''',
+    '''dp.st.prod.{{alnum:43}}''',
+    '''token: "dp.ct.{{alnum:40}}"''',
+]
+negative = [
+    '''dp.pt.{{alnum:10}}''',
+    '''dp.pt.value''',
+    '''dp.xx.{{alnum:43}}''',
+]

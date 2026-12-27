@@ -1,0 +1,10 @@
+positive = [
+    '''FIGMA_TOKEN=figd_{{alnum:40}}''',
+    '''"figd_{{alnum:43}}"''',
+    '''X-Figma-Token: figd_{{alnum:40}}''',
+]
+negative = [
+    '''figd_{{alnum:5}}''',
+    '''figd_token''',
+    '''figd_{{alnum:70}}''',
+]

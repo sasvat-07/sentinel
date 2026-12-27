@@ -1,0 +1,10 @@
+positive = [
+    '''https://discord.com/api/webhooks/{{digit:18}}/{{alnum:68}}''',
+    '''hook = "https://discordapp.com/api/webhooks/{{digit:19}}/{{alnum:68}}"''',
+    '''https://discord.com/api/v10/webhooks/{{digit:18}}/{{alnum:68}}''',
+]
+negative = [
+    '''https://discord.com/api/webhooks/''',
+    '''https://discord.com/api/webhooks/{{digit:18}}''',
+    '''https://discord.com/developers/docs/resources/webhook''',
+]

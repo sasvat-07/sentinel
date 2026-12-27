@@ -1,0 +1,10 @@
+positive = [
+    '''STRIPE_KEY=sk_test_{{alnum:24}}''',
+    '''stripe.api_key = "sk_test_{{alnum:99}}"''',
+    '''"rk_test_{{alnum:24}}"''',
+]
+negative = [
+    '''sk_test_{{alnum:5}}''',
+    '''sk_test_xxxxxxxxxxxxxxxxxxxxxxxx''',
+    '''pk_test_{{alnum:24}}''',
+]

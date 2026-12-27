@@ -1,0 +1,10 @@
+positive = [
+    '''HF_TOKEN=hf_{{alnum:34}}''',
+    '''login(token="hf_{{alnum:34}}")''',
+    '''"api_org_{{alnum:34}}"''',
+]
+negative = [
+    '''hf_hub_download''',
+    '''hf_{{alnum:10}}''',
+    '''hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx''',
+]

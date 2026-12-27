@@ -1,0 +1,10 @@
+positive = [
+    '''PSCALE=pscale_tkn_{{alnum:43}}''',
+    '''password: pscale_pw_{{alnum:43}}''',
+    '''"pscale_oauth_{{alnum:43}}"''',
+]
+negative = [
+    '''pscale_tkn_{{alnum:5}}''',
+    '''pscale_branch''',
+    '''pscale_xx_{{alnum:43}}''',
+]

@@ -1,0 +1,10 @@
+positive = [
+    '''DISCORD_TOKEN=M{{alnum:23}}.{{alnum:6}}.{{alnum:38}}''',
+    '''bot.run("N{{alnum:23}}.{{alnum:6}}.{{alnum:27}}")''',
+    '''client.login("O{{alnum:25}}.{{alnum:6}}.{{alnum:38}}")''',
+]
+negative = [
+    '''token = "M{{alnum:5}}.{{alnum:6}}.{{alnum:38}}"''',
+    '''discord.ext.commands''',
+    '''bot = "A{{alnum:23}}.{{alnum:6}}.{{alnum:27}}"''',
+]

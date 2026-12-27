@@ -1,0 +1,10 @@
+positive = [
+    '''//registry.npmjs.org/:_authToken=npm_{{alnum:36}}''',
+    '''NPM_TOKEN=npm_{{alnum:36}}''',
+    '''"npm_{{alnum:36}}"''',
+]
+negative = [
+    '''npm_config_registry=https://registry.npmjs.org''',
+    '''npm_{{alnum:12}}''',
+    '''npm_{{alnum:60}}''',
+]

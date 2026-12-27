@@ -1,0 +1,10 @@
+positive = [
+    '''apiKey: "AIza{{alnum:35}}"''',
+    '''https://maps.googleapis.com/maps/api/js?key=AIza{{alnum:35}}&v=3''',
+    '''GOOGLE_KEY=AIza{{alnum:35}}''',
+]
+negative = [
+    '''apiKey: "AIza{{alnum:20}}"''',
+    '''apiKey: "AIza{{alnum:60}}"''',
+    '''apiKey: "AIzaYOUR_KEYxxxxxxxxxxxxxxxxxxxxxxxxxxxx"''',
+]

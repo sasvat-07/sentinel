@@ -1,0 +1,10 @@
+positive = [
+    '''REPLICATE_API_TOKEN=r8_{{alnum:37}}''',
+    '''"r8_{{alnum:37}}"''',
+    '''token: r8_{{alnum:37}}''',
+]
+negative = [
+    '''r8_{{alnum:5}}''',
+    '''r8_unorm''',
+    '''r8_{{alnum:60}}''',
+]

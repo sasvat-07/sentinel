@@ -1,0 +1,10 @@
+positive = [
+    '''LINEAR_API_KEY=lin_api_{{alnum:40}}''',
+    '''"lin_api_{{alnum:40}}"''',
+    '''Authorization: lin_api_{{alnum:40}}''',
+]
+negative = [
+    '''lin_api_{{alnum:5}}''',
+    '''lin_api_key''',
+    '''lin_api_{{alnum:60}}''',
+]

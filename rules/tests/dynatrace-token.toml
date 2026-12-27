@@ -1,0 +1,10 @@
+positive = [
+    '''DT_TOKEN=dt0c01.{{upper:24}}.{{upper:64}}''',
+    '''"dt0s16.{{upper:24}}.{{upper:64}}"''',
+    '''Api-Token dt0c01.{{upper:24}}.{{upper:64}}''',
+]
+negative = [
+    '''dt0c01.{{upper:24}}''',
+    '''dt0 = 1''',
+    '''dt0c01.{{upper:5}}.{{upper:64}}''',
+]

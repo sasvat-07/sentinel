@@ -1,0 +1,10 @@
+positive = [
+    '''aws_access_key_id = AKIA{{upper:16}}''',
+    '''"accessKeyId": "ASIA{{upper:16}}",''',
+    '''//s3 key AKIA{{upper:16}} for uploads''',
+]
+negative = [
+    '''key = AKIA{{upper:12}}''',
+    '''AKIAIOSFODNN7EXAMPLE''',
+    '''id = "XAKIA{{upper:16}}"''',
+]

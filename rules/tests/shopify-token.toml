@@ -1,0 +1,10 @@
+positive = [
+    '''SHOPIFY_TOKEN=shpat_{{hex:32}}''',
+    '''"shpss_{{hex:32}}"''',
+    '''X-Shopify-Access-Token: shpca_{{hex:32}}''',
+]
+negative = [
+    '''shpat_{{hex:8}}''',
+    '''shpat_your_access_token''',
+    '''shpxx_{{hex:32}}''',
+]
