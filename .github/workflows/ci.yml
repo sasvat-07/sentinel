@@ -68,9 +68,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install clang-format
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-format
+        # Pinned: output differs between major versions. Use the same version locally.
+        run: pipx install clang-format==23.1.5
 
       - name: Check formatting
         run: |

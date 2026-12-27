@@ -62,6 +62,9 @@ TEST_CASE("Starter rules detect positives and reject negatives", "[detection]") 
         REQUIRE(pos[0].rule_id == "pem-private-key");
         REQUIRE(pos[0].line == 1);
 
+        const std::string pgp = std::string("-----BEGIN PGP ") + "PRI" + "VATE KEY BLOCK-----";
+        REQUIRE(sentinel::scan_buffer("key.asc", pgp + "\n", rs.value(), opt).size() == 1);
+
         const auto neg =
             sentinel::scan_buffer("pub.pem", "-----BEGIN PUBLIC KEY-----\n", rs.value(), opt);
         REQUIRE(neg.empty());

@@ -29,7 +29,8 @@ std::vector<Rule> starter_rules() {
         Rule{
             .id = "pem-private-key",
             .description = "PEM-encoded private key header",
-            .regex = R"(-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY-----)",
+            .regex =
+                R"(-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----)",
             .secret_group = 0,
             .keywords = {"private key"},
             .stopwords = {},

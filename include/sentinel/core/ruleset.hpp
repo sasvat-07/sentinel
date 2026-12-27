@@ -46,6 +46,10 @@ struct ScanScratch {
     std::vector<std::unique_ptr<pcre2_real_match_data_8, Pcre2MatchDataDeleter>> match_data;
     std::unique_ptr<pcre2_real_match_context_8, Pcre2MatchContextDeleter> match_ctx;
 
+    // Indices of rules whose matching was aborted (match/depth/heap/JIT-stack limit) during the
+    // last scan_buffer() call. Such rules may have missed a secret, so callers must report them.
+    std::vector<std::size_t> aborted_rules;
+
     void prepare(const std::vector<struct CompiledRule>& rules);
 };
 

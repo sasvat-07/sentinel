@@ -10,6 +10,7 @@
 #include "sentinel/detector/scanner.hpp"
 #include "sentinel/detector/starter_rules.hpp"
 #include "sentinel/scanner/file_scanner.hpp"
+#include "sentinel/scanner/parallel_scan.hpp"
 
 TEST_CASE("Edge cases in scan_buffer", "[edge]") {
     auto rs = sentinel::RuleSet::compile(sentinel::starter_rules(), sentinel::default_allowlist());
@@ -74,4 +75,28 @@ TEST_CASE("Permission denied file yields error result", "[edge]") {
     std::filesystem::remove(p);
 
     REQUIRE_FALSE(res.has_value());
+}
+
+TEST_CASE("Aborted regex matching is reported, not treated as clean", "[edge]") {
+    const auto p = std::filesystem::temp_directory_path() /
+                   ("sentinel_redos_" + std::to_string(::getpid()) + ".txt");
+    {
+        std::ofstream out(p);
+        out << std::string(40, 'a') << "!\n";
+    }
+    sentinel::Rule evil;
+    evil.id = "evil-rule";
+    evil.regex = "(a+)+$";
+    auto rs = sentinel::RuleSet::compile({evil});
+    REQUIRE(rs.has_value());
+
+    std::vector<sentinel::FileTask> tasks{{p, "redos.txt", 42}};
+    const sentinel::StopFlag stop;
+    const auto res = sentinel::scan_files(tasks, rs.value(), sentinel::ScanOptions{}, stop);
+    std::filesystem::remove(p);
+
+    REQUIRE(res.findings.empty());
+    REQUIRE(res.errors.size() == 1);
+    REQUIRE(res.errors[0].file == "redos.txt");
+    REQUIRE(res.errors[0].message.find("evil-rule") != std::string::npos);
 }

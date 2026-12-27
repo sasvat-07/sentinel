@@ -44,11 +44,15 @@ void write_json_report(std::ostream& out, const ScanResult& result, const Report
         {"findings_count", result.findings.size()},    {"errors_count", result.errors.size()},
     };
 
-    doc["timings"] = {
-        {"discover_s", result.timings.discover_s}, {"sort_s", result.timings.sort_s},
-        {"scan_s", result.timings.scan_s},         {"merge_sort_s", result.timings.merge_sort_s},
-        {"busy_max_s", result.timings.busy_max_s},
-    };
+    if (opt.include_timings) {
+        doc["timings"] = {
+            {"discover_s", result.timings.discover_s},
+            {"sort_s", result.timings.sort_s},
+            {"scan_s", result.timings.scan_s},
+            {"merge_sort_s", result.timings.merge_sort_s},
+            {"busy_max_s", result.timings.busy_max_s},
+        };
+    }
 
     out << doc.dump(2) << "\n";
 }

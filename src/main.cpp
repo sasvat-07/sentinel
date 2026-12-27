@@ -71,7 +71,12 @@ int main(int argc, char** argv) {
     scan_cmd->add_flag("--strict", strict, "Exit with code 2 on scan errors even with no findings");
     scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
 
-    CLI11_PARSE(app, argc, argv);
+    try {
+        app.parse(argc, argv);
+    } catch (const CLI::ParseError& e) {
+        // --help and --version report code 0; every usage error maps to the documented code 2.
+        return app.exit(e) == 0 ? kExitClean : kExitError;
+    }
 
     if (!*scan_cmd) {
         return kExitError;
@@ -119,6 +124,7 @@ int main(int argc, char** argv) {
     result.files_discovered = disc.files_discovered;
     result.files_skipped += disc.files_skipped;
     result.errors.insert(result.errors.begin(), disc.errors.begin(), disc.errors.end());
+    sentinel::sort_errors(result.errors);
 
     // Emit non-fatal scan warnings to stderr (never containing secrets).
     for (const auto& err : result.errors) {
@@ -129,6 +135,7 @@ int main(int argc, char** argv) {
     const double report_t0 = par_now();
     sentinel::ReportOptions rep_opt;
     rep_opt.redact = !no_redact;
+    rep_opt.include_timings = timing;
     if (format == "json") {
         sentinel::write_json_report(std::cout, result, rep_opt);
     } else {
