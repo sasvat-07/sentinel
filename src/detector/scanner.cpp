@@ -41,9 +41,9 @@ constexpr std::string_view kIgnoreMarker = "sentinel:ignore";
 
 // Confidence as a fraction. Works in whole percents so thresholds compare exactly.
 double confidence_of(std::string_view line, std::size_t start, std::size_t len, MatchKind kind,
-                     double base, bool low_risk_path) {
+                     double base, PathTraits traits) {
     const int percent = static_cast<int>(std::lround(base * 100.0));
-    return assess_confidence(line, start, start + len, kind, percent, low_risk_path) / 100.0;
+    return assess_confidence(line, start, start + len, kind, percent, traits) / 100.0;
 }
 
 bool overlaps_any(const std::vector<std::pair<std::size_t, std::size_t>>& spans, std::size_t start,
@@ -92,11 +92,33 @@ bool is_labeled_data(std::string_view text, std::size_t pos) {
     return false;
 }
 
+constexpr std::size_t kMaxEntropyLiteral = 1024;
+
+// Entropy alone also flags paths, compiler flags, identifiers and big numbers. Random keys mix
+// letters with digits and have at least one long stretch without separators.
+bool looks_random(std::string_view token) {
+    bool digit = false;
+    bool letter = false;
+    std::size_t run = 0;
+    std::size_t longest = 0;
+    for (const char c : token) {
+        const bool is_digit = c >= '0' && c <= '9';
+        const bool is_letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        digit |= is_digit;
+        letter |= is_letter;
+        run = is_digit || is_letter ? run + 1 : 0;
+        longest = std::max(longest, run);
+    }
+    if (!digit || !letter || longest < 12) return false;
+    // DER certificates start "MII?..CC"; private keys do not.
+    return !(token.starts_with("MII") && token.size() >= 8 && token.substr(6, 2) == "CC");
+}
+
 // Entropy pass: tokenize base64-like and hex-like runs (>= entropy_min_len chars) inside
 // quoted literals and flag high-entropy runs not already emitted by a regex rule on that span.
 void run_entropy_pass(std::string_view path, std::string_view window, std::size_t base_offset,
                       std::uint32_t line_no, const RuleSet& rules, const ScanOptions& opt,
-                      ScanScratch& scratch, bool is_windowed, bool low_risk_path,
+                      ScanScratch& scratch, bool is_windowed, PathTraits traits,
                       std::unordered_set<std::uint64_t>& seen_keys,
                       const std::vector<std::pair<std::size_t, std::size_t>>& covered_spans,
                       std::vector<Finding>& out) {
@@ -124,6 +146,11 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
         }
 
         const std::string_view literal = window.substr(lit_start, lit_end - lit_start);
+        // Keys sit in short literals. Long ones are embedded documents such as SVG or JSON.
+        if (literal.size() > kMaxEntropyLiteral) {
+            i = lit_end + 1;
+            continue;
+        }
         // Tokenize contiguous base64-like / hex-like runs inside the quoted literal.
         std::size_t pos = 0;
         while (pos < literal.size()) {
@@ -149,7 +176,7 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
             const bool hex = is_pure_hex(token);
             const bool b64 = !hex && is_base64_like(token);
             if (!hex && !b64) continue;
-            if (is_labeled_data(literal, tok_start)) continue;
+            if (is_labeled_data(literal, tok_start) || !looks_random(token)) continue;
 
             const double ent = shannon_entropy(token);
             const double threshold = hex ? opt.entropy_hex_threshold : opt.entropy_base64_threshold;
@@ -172,7 +199,7 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
             f.entropy = ent;
             f.severity = Severity::Medium;
             f.confidence = confidence_of(window, lit_start + tok_start, tok_len, MatchKind::Entropy,
-                                         kEntropyBase, low_risk_path);
+                                         kEntropyBase, traits);
             f.fingerprint = compute_fingerprint(f.rule_id, f.file, f.secret);
             out.push_back(std::move(f));
         }
@@ -211,7 +238,7 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
     if (rules.is_path_allowlisted(path, scratch)) return findings;
 
     const auto& compiled_rules = rules.rules();
-    const bool low_risk_path = is_low_risk_path(path);
+    const PathTraits traits = path_traits(path);
     std::vector<std::pair<std::size_t, std::size_t>> covered_spans;
     // Track seen (line, column, rule_id) across overlapping windows to deduplicate cleanly.
     std::unordered_set<std::uint64_t> seen_keys;
@@ -300,7 +327,7 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
                             f.confidence =
                                 confidence_of(win.text, sec_start, sec_end - sec_start,
                                               cr.generic ? MatchKind::Generic : MatchKind::Provider,
-                                              cr.rule.confidence, low_risk_path);
+                                              cr.rule.confidence, traits);
                             f.fingerprint = compute_fingerprint(f.rule_id, f.file, f.secret);
                             findings.push_back(std::move(f));
                         }
@@ -312,7 +339,7 @@ std::vector<Finding> scan_buffer(std::string_view path, std::string_view content
 
             if (opt.enable_entropy_pass) {
                 run_entropy_pass(path, win.text, win.byte_offset, line.line_no, rules, opt, scratch,
-                                 is_windowed, low_risk_path, seen_keys, covered_spans, findings);
+                                 is_windowed, traits, seen_keys, covered_spans, findings);
             }
         });
 

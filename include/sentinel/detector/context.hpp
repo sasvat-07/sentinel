@@ -8,8 +8,17 @@ namespace sentinel {
 // Context filtering: how likely is a match to be a real secret, judging by the text around it?
 // Confidence is in percent (0-100). Everything here is a pure function.
 
-// Fixed per file: test, fixture, example and documentation paths.
+// Test, fixture, example and documentation paths.
 bool is_low_risk_path(std::string_view path);
+// Languages where an unquoted value is an expression, unlike YAML, .env or shell.
+bool is_source_code_path(std::string_view path);
+
+// Facts about the file, computed once per file.
+struct PathTraits {
+    bool low_risk = false;
+    bool source_code = false;
+};
+PathTraits path_traits(std::string_view path);
 
 // Values that stand in for a secret: "changeme", "<your-key>", "xxxxxxxx", "${TOKEN}".
 bool is_placeholder(std::string_view value);
@@ -37,6 +46,6 @@ enum class MatchKind {
 
 // Confidence for the match at [start, end) in `line`, starting from `base`.
 int assess_confidence(std::string_view line, std::size_t start, std::size_t end, MatchKind kind,
-                      int base, bool low_risk_path);
+                      int base, PathTraits path);
 
 }  // namespace sentinel

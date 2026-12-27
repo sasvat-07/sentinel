@@ -46,6 +46,7 @@ TEST_CASE("Assigned names", "[context]") {
     REQUIRE(assigned_name("password: str = '") == "password");
     REQUIRE(assigned_name("cfg['token'] = b'") == "token");
     REQUIRE(assigned_name("run --password ") == "password");
+    REQUIRE(assigned_name("define('DB_PASSWORD', '") == "DB_PASSWORD");
     REQUIRE(assigned_name("hello ").empty());
     REQUIRE(assigned_name("").empty());
 }
@@ -92,7 +93,7 @@ TEST_CASE("Context moves confidence as documented", "[context]") {
     const std::string aws = std::string("AK") + "IA" + "Q3ZK7MWX2TVB5NRJ";
     REQUIRE(confidence("src/a.py", "k = \"" + aws + "\"") == 1.0);
     REQUIRE(confidence("tests/a.py", "k = \"" + aws + "\"") == 0.7);
-    REQUIRE(confidence("src/a.py", "# k = \"" + aws + "\"") == 0.9);
+    REQUIRE(confidence("src/a.py", "# k = \"" + aws + "\"") == 0.8);
     // A literal key as the default of an env lookup is still a leak.
     REQUIRE(confidence("src/a.py", "k = os.getenv(\"K\", \"" + aws + "\")") == 1.0);
 
@@ -103,6 +104,44 @@ TEST_CASE("Context moves confidence as documented", "[context]") {
     REQUIRE(confidence("src/a.py", "x = \"" + hex + "\"") == 0.3);
     REQUIRE(confidence("src/a.py", "commit = \"" + hex + "\"") == 0.3);
     REQUIRE(confidence("src/a.py", "token = \"" + hex + "\"") == 0.7);
+
+    // Unquoted values are expressions in source code but literals in config files.
+    REQUIRE(confidence("src/a.py", "password = q8Zk2LmX0pVw") == 0.1);
+    REQUIRE(confidence("app.env", "password = q8Zk2LmX0pVw") == 0.6);
+    REQUIRE(confidence("src/a.py", "run('mysql --password=q8Zk2LmX0pVw app')") == 0.6);
+
+    // Words are not tokens, but they can be passwords. List items are neither.
+    REQUIRE(confidence("src/a.js", "credentials: 'same-origin'") == 0.3);
+    REQUIRE(confidence("src/a.js", "password: 'swordfish'") == 0.7);
+    REQUIRE(confidence("src/a.py", "x = ['a', 'become_pass', 'become_flags']") == 0.3);
+    REQUIRE(confidence("src/a.php", "define('DB_PASSWORD', 'hunter22');") == 0.7);
+
+    // Local development databases.
+    REQUIRE(confidence("a.env", "U=postgres://app:q8Zk2LmX@db.corp/app") == 0.75);
+    REQUIRE(confidence("a.env", "U=postgres://app:q8Zk2LmX@localhost/app") == 0.3);
+    REQUIRE(confidence("a.env", "U=postgres://admin:admin@db.corp/app") == 0.3);
+
+    // Names about a secret, and public keys, are not secrets.
+    REQUIRE(confidence("src/a.py", "tokenizer = \"queue-base-uncased\"") == 0.3);
+    REQUIRE(confidence("A.java", "p.put(\"tokenizer\", \"queue-base-uncased\");") == 0.3);
+    REQUIRE(confidence("src/a.py", "aws_access_key_id = \"yLryKGwcGc3ez9G8YAnj\"") == 0.7);
+    REQUIRE(confidence("src/a.py",
+                       "k = \"AAAAB3NzaC1yc2EAAAADAQABDlsUUSNvIr/LtCpIUhPWcdsPnTjPvvB68zdV\"") ==
+            0.3);
+}
+
+TEST_CASE("Entropy pass ignores text that is not random", "[context]") {
+    auto rs = RuleSet::compile({});
+    REQUIRE(rs.has_value());
+    const auto count = [&](const std::string& line) {
+        return scan_buffer("a.txt", line, rs.value(), ScanOptions{}).size();
+    };
+    const std::string key = "q8Zk2LmX0pVwR7tYb3NcJ5hGd1SfA9eU";
+    REQUIRE(count("x = '" + key + "'") == 1);
+    REQUIRE(count("x = '-DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc'") == 0);
+    REQUIRE(count("x = '18446744073709551615'") == 0);
+    REQUIRE(count("x = 'MIIEMjCCAxqgAwIBAgIBATANBgkqhkiG9w0BAQUFADB7MQswCQYDVQQGEwJH'") == 0);
+    REQUIRE(count("x = '" + std::string(1100, ' ') + key + "'") == 0);
 }
 
 TEST_CASE("Specific rules win, allowlists and inline ignores apply", "[context]") {

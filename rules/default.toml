@@ -224,7 +224,7 @@ severity = "critical"
 [[rules]]
 id = "npmrc-auth"
 description = "npm registry credential in .npmrc"
-regex = '''(?i):_(?:authToken|auth|password)\s*=\s*"?([A-Za-z0-9+/=_-]{16,})'''
+regex = '''(?i)(?:^|:)_(?:authToken|auth|password)\s*=\s*"?([A-Za-z0-9+/=_-]{16,})'''
 secret_group = 1
 keywords = ["_auth", "_password"]
 tags = ["registry", "generic"]
@@ -592,6 +592,7 @@ regex = '''-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY|PGP P
 keywords = ["private key"]
 tags = ["crypto"]
 severity = "critical"
+confidence = 0.75
 
 [[rules]]
 id = "age-secret-key"
@@ -601,6 +602,75 @@ secret_group = 1
 keywords = ["age-secret-key-1"]
 tags = ["crypto"]
 severity = "critical"
+
+[[rules]]
+id = "putty-private-key"
+description = "PuTTY private key file"
+regex = '''^(PuTTY-User-Key-File-\d: \S+)'''
+secret_group = 1
+keywords = ["putty-user-key-file-"]
+tags = ["crypto"]
+severity = "critical"
+confidence = 0.75
+
+[[rules]]
+id = "password-hash"
+description = "Password hash (bcrypt, SHA-crypt or APR1)"
+regex = '''(\$2[abxy]\$\d{2}\$[./A-Za-z0-9]{53}|\$[56]\$(?:rounds=\d+\$)?[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{43,86}|\$(?:apr1|1)\$[./A-Za-z0-9]{1,8}\$[./A-Za-z0-9]{22})(?![./A-Za-z0-9])'''
+secret_group = 1
+keywords = ["$2a$", "$2b$", "$2x$", "$2y$", "$5$", "$6$", "$1$", "$apr1$"]
+tags = ["crypto"]
+severity = "medium"
+confidence = 0.65
+
+[[rules]]
+id = "wordpress-auth-key"
+description = "WordPress authentication key or salt"
+regex = '''define\(\s*['"](?:AUTH|SECURE_AUTH|LOGGED_IN|NONCE)_(?:KEY|SALT)['"]\s*,\s*['"]([^'"]{32,})['"]'''
+secret_group = 1
+keywords = ["auth_key", "auth_salt", "logged_in_", "nonce_"]
+tags = ["web"]
+severity = "high"
+
+[[rules]]
+id = "laravel-app-key"
+description = "Laravel application key"
+regex = '''\bAPP_KEY\s*=\s*["\']?(base64:[A-Za-z0-9+/]{42,44}={0,2})'''
+secret_group = 1
+keywords = ["app_key"]
+tags = ["web"]
+severity = "high"
+
+[[rules]]
+id = "netrc-password"
+description = "Password in a .netrc entry"
+regex = '''(?i)\b(?:machine\s+\S+|default)\s+login\s+\S+\s+password\s+([^\s"\'\\]{4,})(?=\s|$)'''
+secret_group = 1
+keywords = ["password"]
+tags = ["generic"]
+severity = "high"
+confidence = 0.75
+
+[[rules]]
+id = "password-xml-element"
+description = "Password in an XML element"
+regex = '''(?i)<([a-z_]*(?:password|passwd|passphrase|apikey|secretkey)|pass)(?:\s[^<>]*)?>([^<>\s]{4,})</\1>'''
+secret_group = 2
+keywords = ["passw", "<pass", "apikey", "secretkey", "passphrase"]
+tags = ["generic"]
+severity = "medium"
+confidence = 0.7
+
+[[rules]]
+id = "cli-password-argument"
+description = "Secret passed as a command-line argument"
+regex = '''(?i)(?<!\S)--?(?:[a-z]+-)*(?:password|passwd|passphrase|token|secret|api-?key)(?:=|\s+)["']?([^\s"'`$<>\\-][^\s"'`<>\\]{5,127})(?=["'\s]|$)'''
+secret_group = 1
+keywords = ["-pass", "-token", "-secret", "-api"]
+tags = ["generic"]
+severity = "medium"
+confidence = 0.6
+entropy_min = 2.5
 
 [[rules]]
 id = "jwt"
@@ -619,6 +689,7 @@ secret_group = 1
 keywords = ["://"]
 tags = ["database", "generic"]
 severity = "high"
+confidence = 0.75
 
 [[rules]]
 id = "url-credentials"
@@ -628,6 +699,7 @@ secret_group = 1
 keywords = ["://"]
 tags = ["url", "generic"]
 severity = "medium"
+confidence = 0.75
 
 [[rules]]
 id = "authorization-header"
@@ -643,7 +715,7 @@ entropy_min = 3.0
 [[rules]]
 id = "generic-secret"
 description = "Secret assigned to a telling name"
-regex = '''(?i)(?:secret|token|api_?-?key|access_?-?key|auth_?-?key|private_?-?key|encryption_?-?key|signing_?-?key|master_?-?key|credentials?)[A-Za-z0-9_]{0,16}["'\]]{0,2}\s*(?::\s*(?:str|string)\s*=|=>|:=|[:=])\s*(?|["'`]([^\s"'`]{8,200})["'`]|([A-Za-z0-9_+/=.~!@#$%^&*-]{12,200})(?=\s*(?:[;,#]|$)))'''
+regex = '''(?i)(?:secret|token|api_?-?key|access_?-?key|auth_?-?key|private_?-?key|encryption_?-?key|signing_?-?key|master_?-?key|credentials?)[A-Za-z0-9_]{0,16}["'\]]{0,2}\s*(?::\s*(?:str|string)\s*=|=>|:=|[:=]|(?<=["'])\s*,(?=\s*["']))\s*(?|["'`]([^\s"'`]{8,200})["'`]|([A-Za-z0-9_+/=.~!@#$%^&*-]{12,200})(?=\s*(?:[;,#]|$)))'''
 secret_group = 1
 keywords = ["secret", "token", "key", "credential"]
 tags = ["generic"]
@@ -654,9 +726,9 @@ entropy_min = 3.0
 [[rules]]
 id = "generic-password"
 description = "Hardcoded password"
-regex = '''(?i)(?:password|passwd|passphrase|\bpwd|_pwd|_pass)[0-9_]{0,3}["'\]]{0,2}\s*(?::\s*(?:str|string)\s*=|=>|:=|[:=])\s*(?|["'`]([^\s"'`]{4,128})["'`]|([^\s"'`(){}<>,;]{6,128})(?=\s*(?:[;,#]|$)))'''
+regex = '''(?i)(?:password|passwd|passphrase|\bpwd|_pwd|(?-i:[a-z]Pwd)|_pass|["']pass)[0-9_]{0,3}["'\]]{0,2}\s*(?::\s*(?:str|string)\s*=|=>|:=|[:=]|(?<=["'])\s*,(?=\s*["']))\s*(?|["'`]([^\s"'`]{4,128})["'`]|([^\s"'`(){}<>,;]{6,128})(?=\s*(?:[;,#]|$)))'''
 secret_group = 1
-keywords = ["passw", "passphrase", "pwd", "_pass"]
+keywords = ["passw", "passphrase", "pwd", "_pass", '"pass', "'pass"]
 tags = ["generic"]
 severity = "medium"
 confidence = 0.6
