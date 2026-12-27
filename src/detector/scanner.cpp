@@ -3,6 +3,7 @@
 #include <pcre2.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstddef>
@@ -52,29 +53,28 @@ bool overlaps_any(const std::vector<std::pair<std::size_t, std::size_t>>& spans,
                        [&](const auto& s) { return start < s.second && end > s.first; });
 }
 
-bool is_hex_char(unsigned char c) {
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-}
+// Character classes, looked up per byte in the hottest loops.
+constexpr std::uint8_t kQuote = 1;
+constexpr std::uint8_t kBase64 = 2;  // standard and URL-safe alphabets
+constexpr std::uint8_t kHex = 4;
 
-bool is_base64_char(unsigned char c) {
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' ||
-           c == '/' || c == '=' || c == '_' || c == '-';
+constexpr std::array<std::uint8_t, 256> kCharClass = [] {
+    std::array<std::uint8_t, 256> t{};
+    const auto add = [&](std::string_view chars, std::uint8_t cls) {
+        for (const char c : chars) t[static_cast<unsigned char>(c)] |= cls;
+    };
+    add("\"'", kQuote);
+    add("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-", kBase64);
+    add("0123456789abcdefABCDEF", kHex);
+    return t;
+}();
+
+bool has_class(char c, std::uint8_t cls) {
+    return (kCharClass[static_cast<unsigned char>(c)] & cls) != 0;
 }
 
 bool is_pure_hex(std::string_view s) {
-    if (s.empty()) return false;
-    for (unsigned char c : s) {
-        if (!is_hex_char(c)) return false;
-    }
-    return true;
-}
-
-bool is_base64_like(std::string_view s) {
-    if (s.empty()) return false;
-    for (unsigned char c : s) {
-        if (!is_base64_char(c)) return false;
-    }
-    return true;
+    return std::all_of(s.begin(), s.end(), [](char c) { return has_class(c, kHex); });
 }
 
 // True if the token at `pos` is labeled as something other than a secret: a digest such as
@@ -125,7 +125,7 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
     std::size_t i = 0;
     while (i < window.size()) {
         const char q = window[i];
-        if (q != '"' && q != '\'') {
+        if (!has_class(q, kQuote)) {
             ++i;
             continue;
         }
@@ -147,20 +147,18 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
 
         const std::string_view literal = window.substr(lit_start, lit_end - lit_start);
         // Keys sit in short literals. Long ones are embedded documents such as SVG or JSON.
-        if (literal.size() > kMaxEntropyLiteral) {
+        if (literal.size() < opt.entropy_min_len || literal.size() > kMaxEntropyLiteral) {
             i = lit_end + 1;
             continue;
         }
         // Tokenize contiguous base64-like / hex-like runs inside the quoted literal.
         std::size_t pos = 0;
         while (pos < literal.size()) {
-            while (pos < literal.size() &&
-                   !is_base64_char(static_cast<unsigned char>(literal[pos]))) {
+            while (pos < literal.size() && !has_class(literal[pos], kBase64)) {
                 ++pos;
             }
             const std::size_t tok_start = pos;
-            while (pos < literal.size() &&
-                   is_base64_char(static_cast<unsigned char>(literal[pos]))) {
+            while (pos < literal.size() && has_class(literal[pos], kBase64)) {
                 ++pos;
             }
             const std::size_t tok_len = pos - tok_start;
@@ -174,8 +172,6 @@ void run_entropy_pass(std::string_view path, std::string_view window, std::size_
             if (overlaps_any(covered_spans, abs_start, abs_end)) continue;
 
             const bool hex = is_pure_hex(token);
-            const bool b64 = !hex && is_base64_like(token);
-            if (!hex && !b64) continue;
             if (is_labeled_data(literal, tok_start) || !looks_random(token)) continue;
 
             const double ent = shannon_entropy(token);

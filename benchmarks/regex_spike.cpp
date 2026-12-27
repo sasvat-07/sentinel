@@ -81,7 +81,8 @@ std::vector<std::string_view> split_lines(std::string_view data) {
     const char* p = data.data();
     const char* end = p + data.size();
     while (p < end) {
-        const char* nl = static_cast<const char*>(std::memchr(p, '\n', static_cast<std::size_t>(end - p)));
+        const char* nl =
+            static_cast<const char*>(std::memchr(p, '\n', static_cast<std::size_t>(end - p)));
         if (!nl) {
             lines.emplace_back(p, static_cast<std::size_t>(end - p));
             break;
@@ -112,8 +113,7 @@ std::vector<Chunk> make_chunks(std::size_t n_lines, int threads) {
 }
 
 void print_row(const char* label, int threads, double mib, double sec, std::size_t matches) {
-    std::cout << std::left << std::setw(24) << label
-              << " threads=" << threads
+    std::cout << std::left << std::setw(24) << label << " threads=" << threads
               << "  time=" << std::fixed << std::setprecision(4) << sec << "s"
               << "  throughput=" << std::setprecision(1) << std::setw(8) << (mib / sec) << " MiB/s"
               << "  matches=" << matches << "\n";
@@ -159,12 +159,14 @@ void bench_re2_shared(const std::vector<std::string_view>& lines, double mib, in
 }
 
 void bench_re2_per_thread(const std::vector<std::string_view>& lines, double mib, int threads) {
-    std::vector<std::vector<std::unique_ptr<re2::RE2>>> per_thread(static_cast<std::size_t>(threads));
+    std::vector<std::vector<std::unique_ptr<re2::RE2>>> per_thread(
+        static_cast<std::size_t>(threads));
     for (int t = 0; t < threads; ++t) {
         for (const auto& r : kRules) {
             re2::RE2::Options opts;
             opts.set_log_errors(false);
-            per_thread[static_cast<std::size_t>(t)].push_back(std::make_unique<re2::RE2>(r.pattern, opts));
+            per_thread[static_cast<std::size_t>(t)].push_back(
+                std::make_unique<re2::RE2>(r.pattern, opts));
         }
     }
 
@@ -201,10 +203,14 @@ void bench_re2_per_thread(const std::vector<std::string_view>& lines, double mib
 
 // --- PCRE2-JIT ---
 struct Pcre2CodeDeleter {
-    void operator()(pcre2_code* p) const { if (p) pcre2_code_free(p); }
+    void operator()(pcre2_code* p) const {
+        if (p) pcre2_code_free(p);
+    }
 };
 struct Pcre2MatchDataDeleter {
-    void operator()(pcre2_match_data* p) const { if (p) pcre2_match_data_free(p); }
+    void operator()(pcre2_match_data* p) const {
+        if (p) pcre2_match_data_free(p);
+    }
 };
 
 void bench_pcre2_jit(const std::vector<std::string_view>& lines, double mib, int threads) {
@@ -212,9 +218,9 @@ void bench_pcre2_jit(const std::vector<std::string_view>& lines, double mib, int
     for (const auto& r : kRules) {
         int errcode = 0;
         PCRE2_SIZE erroff = 0;
-        pcre2_code* re = pcre2_compile(
-            reinterpret_cast<PCRE2_SPTR>(r.pattern), PCRE2_ZERO_TERMINATED,
-            PCRE2_UTF | PCRE2_UCP, &errcode, &erroff, nullptr);
+        pcre2_code* re =
+            pcre2_compile(reinterpret_cast<PCRE2_SPTR>(r.pattern), PCRE2_ZERO_TERMINATED,
+                          PCRE2_UTF | PCRE2_UCP, &errcode, &erroff, nullptr);
         if (!re) {
             std::cerr << "PCRE2 compile failed for " << r.name << "\n";
             std::exit(1);
@@ -241,10 +247,9 @@ void bench_pcre2_jit(const std::vector<std::string_view>& lines, double mib, int
                 for (std::size_t r = 0; r < compiled.size(); ++r) {
                     PCRE2_SIZE offset = 0;
                     while (offset <= sv.size()) {
-                        const int rc = pcre2_jit_match(
-                            compiled[r].get(),
-                            reinterpret_cast<PCRE2_SPTR>(sv.data()),
-                            sv.size(), offset, 0, md[r].get(), nullptr);
+                        const int rc = pcre2_jit_match(compiled[r].get(),
+                                                       reinterpret_cast<PCRE2_SPTR>(sv.data()),
+                                                       sv.size(), offset, 0, md[r].get(), nullptr);
                         if (rc < 0) break;
                         const PCRE2_SIZE* ovec = pcre2_get_ovector_pointer(md[r].get());
                         ++local;
@@ -267,16 +272,20 @@ void bench_pcre2_jit(const std::vector<std::string_view>& lines, double mib, int
 void bench_std_regex(const std::vector<std::string_view>& lines, double mib_total, int threads) {
     // Use 1/10 of lines so benchmark completes quickly, then extrapolate honestly and note it.
     const std::size_t sample_lines = std::min<std::size_t>(lines.size(), lines.size() / 10);
-    std::vector<std::string_view> sub(lines.begin(), lines.begin() + static_cast<std::ptrdiff_t>(sample_lines));
+    std::vector<std::string_view> sub(lines.begin(),
+                                      lines.begin() + static_cast<std::ptrdiff_t>(sample_lines));
     std::size_t bytes = 0;
     for (auto sv : sub) bytes += sv.size() + 1;
     const double mib = static_cast<double>(bytes) / (1024.0 * 1024.0);
     (void)mib_total;
 
     std::vector<std::regex> compiled;
-    compiled.emplace_back(R"(\b((?:AKIA|ASIA)[A-Z0-9]{16})\b)", std::regex::ECMAScript | std::regex::optimize);
-    compiled.emplace_back(R"(\b(ghp_[A-Za-z0-9]{36})\b)", std::regex::ECMAScript | std::regex::optimize);
-    compiled.emplace_back(R"(-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----)", std::regex::ECMAScript | std::regex::optimize);
+    compiled.emplace_back(R"(\b((?:AKIA|ASIA)[A-Z0-9]{16})\b)",
+                          std::regex::ECMAScript | std::regex::optimize);
+    compiled.emplace_back(R"(\b(ghp_[A-Za-z0-9]{36})\b)",
+                          std::regex::ECMAScript | std::regex::optimize);
+    compiled.emplace_back(R"(-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----)",
+                          std::regex::ECMAScript | std::regex::optimize);
     compiled.emplace_back(R"((?:api_key|secret|token)\s*[:=]\s*['"]([A-Za-z0-9+/=_-]{20,})['"])",
                           std::regex::ECMAScript | std::regex::icase | std::regex::optimize);
 
@@ -336,11 +345,11 @@ void test_redos() {
         pcre2_match_context* ctx = pcre2_match_context_create(nullptr);
         pcre2_set_match_limit(ctx, 100000);
         auto t0 = Clock::now();
-        int rc = pcre2_jit_match(re, reinterpret_cast<PCRE2_SPTR>(input.data()),
-                                 input.size(), 0, 0, md, ctx);
+        int rc = pcre2_jit_match(re, reinterpret_cast<PCRE2_SPTR>(input.data()), input.size(), 0, 0,
+                                 md, ctx);
         auto t1 = Clock::now();
-        std::cout << "PCRE2-JIT: rc=" << rc << " (limit=-47) time=" << std::fixed << std::setprecision(6)
-                  << elapsed_sec(t0, t1) * 1e3 << " ms\n";
+        std::cout << "PCRE2-JIT: rc=" << rc << " (limit=-47) time=" << std::fixed
+                  << std::setprecision(6) << elapsed_sec(t0, t1) * 1e3 << " ms\n";
         pcre2_match_context_free(ctx);
         pcre2_match_data_free(md);
         pcre2_code_free(re);
@@ -353,8 +362,8 @@ void test_redos() {
         auto t0 = Clock::now();
         bool m = std::regex_search(short_input, re);
         auto t1 = Clock::now();
-        std::cout << "std::regex (22*'a'+'!'): matched=" << m << " time=" << std::fixed << std::setprecision(3)
-                  << elapsed_sec(t0, t1) * 1e3 << " ms (exponential!)\n";
+        std::cout << "std::regex (22*'a'+'!'): matched=" << m << " time=" << std::fixed
+                  << std::setprecision(3) << elapsed_sec(t0, t1) * 1e3 << " ms (exponential!)\n";
     }
 }
 
@@ -373,10 +382,9 @@ void test_syntax() {
         re2::RE2 re(tests[i], opts);
         int err = 0;
         PCRE2_SIZE off = 0;
-        pcre2_code* p = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(tests[i]),
-                                      PCRE2_ZERO_TERMINATED, PCRE2_UTF, &err, &off, nullptr);
-        std::cout << std::left << std::setw(20) << labels[i]
-                  << " RE2=" << (re.ok() ? "yes" : "no ")
+        pcre2_code* p = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(tests[i]), PCRE2_ZERO_TERMINATED,
+                                      PCRE2_UTF, &err, &off, nullptr);
+        std::cout << std::left << std::setw(20) << labels[i] << " RE2=" << (re.ok() ? "yes" : "no ")
                   << "  PCRE2=" << (p ? "yes" : "no") << "\n";
         if (p) pcre2_code_free(p);
     }
@@ -389,8 +397,8 @@ int main() {
     auto sample = generate_sample(kTarget);
     const double mib = static_cast<double>(sample.size()) / (1024.0 * 1024.0);
     auto lines = split_lines(sample);
-    std::cout << "Sample: " << std::fixed << std::setprecision(2) << mib << " MiB, "
-              << lines.size() << " lines\n\n";
+    std::cout << "Sample: " << std::fixed << std::setprecision(2) << mib << " MiB, " << lines.size()
+              << " lines\n\n";
 
     for (int t : {1, 2, 4, 8}) {
         bench_re2_shared(lines, mib, t);
