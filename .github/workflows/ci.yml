@@ -61,6 +61,18 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
+      - name: Lint rules
+        run: ./build/${{ matrix.preset }}/sentinel rules lint
+
+      - name: Check report schemas and accuracy
+        if: matrix.preset == 'release'
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/sarif.json" https://raw.githubusercontent.com/oasis-tcs/sarif-spec/d428b42f8d4770c02cad2978d55b17252462eb2b/sarif-2.1/schema/sarif-schema-2.1.0.json
+          echo "c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e  $RUNNER_TEMP/sarif.json" | sha256sum --check
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q jsonschema==4.26.0
+          "$RUNNER_TEMP/venv/bin/python" scripts/check_reports.py --sarif-schema "$RUNNER_TEMP/sarif.json"
+
   format:
     name: clang-format
     runs-on: ubuntu-24.04
