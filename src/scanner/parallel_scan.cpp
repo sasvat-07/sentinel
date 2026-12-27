@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <exception>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,13 @@ constexpr int kMaxWorkers = 256;
 bool omp_num_threads_is_set() {
     const char* env = std::getenv("OMP_NUM_THREADS");
     return env != nullptr && *env >= '1' && *env <= '9';
+}
+
+bool contains_line(const std::vector<LineRange>& ranges, std::uint32_t line) {
+    const auto it =
+        std::lower_bound(ranges.begin(), ranges.end(), line,
+                         [](const LineRange& r, std::uint32_t l) { return r.last < l; });
+    return it != ranges.end() && it->first <= line;
 }
 
 }  // namespace
@@ -86,16 +94,24 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
             }
             const FileTask& task = files[static_cast<std::size_t>(i)];
             try {
-                auto read_res = read_file_into(task.path, opt.max_bytes, buf);
-                if (!read_res) {
-                    local_err.push_back({task.display_path, read_res.error().message});
-                    continue;
+                if (!task.content) {
+                    auto read_res = read_file_into(task.path, opt.max_bytes, buf);
+                    if (!read_res) {
+                        local_err.push_back({task.display_path, read_res.error().message});
+                        continue;
+                    }
+                    if (!read_res.value()) {
+                        ++skipped;
+                        continue;
+                    }
                 }
-                if (!read_res.value()) {
-                    ++skipped;
-                    continue;
+                const std::string_view content = task.content ? *task.content : buf;
+                auto f = scan_buffer(task.display_path, content, rules, opt, scratch);
+                if (task.only_lines) {
+                    std::erase_if(f, [&](const Finding& x) {
+                        return !contains_line(*task.only_lines, x.line);
+                    });
                 }
-                auto f = scan_buffer(task.display_path, buf, rules, opt, scratch);
                 local.insert(local.end(), std::make_move_iterator(f.begin()),
                              std::make_move_iterator(f.end()));
                 for (const std::size_t r : scratch.aborted_rules) {
@@ -104,7 +120,7 @@ ScanResult scan_files(std::vector<FileTask>& files, const RuleSet& rules, const 
                          "rule '" + rules.rules()[r].rule.id +
                              "' hit a regex resource limit; results may be incomplete"});
                 }
-                bytes += static_cast<std::uint64_t>(buf.size());
+                bytes += static_cast<std::uint64_t>(content.size());
                 ++scanned;
             } catch (const std::exception& e) {
                 local_err.push_back({task.display_path, e.what()});

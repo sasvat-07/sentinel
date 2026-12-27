@@ -198,8 +198,7 @@ void consider_candidate(const std::filesystem::path& full_path, const std::strin
 
     ++result.files_discovered;
 
-    const std::string fname = full_path.filename().string();
-    if (matches_extra_exclude(display_path, fname, opt.extra_excludes)) {
+    if (is_path_excluded(display_path, opt)) {
         ++result.files_skipped;
         return;
     }
@@ -387,6 +386,11 @@ bool has_binary_extension(std::string_view path) {
     }
     const std::string ext = to_lower_copy(path.substr(dot));
     return kBinaryExts.find(ext) != kBinaryExts.end();
+}
+
+bool is_path_excluded(std::string_view display_path, const ScanOptions& opt) {
+    const auto name = display_path.substr(display_path.find_last_of('/') + 1);
+    return matches_extra_exclude(display_path, name, opt.extra_excludes);
 }
 
 bool buffer_looks_binary(std::string_view content) {

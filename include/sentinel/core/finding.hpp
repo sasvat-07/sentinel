@@ -55,10 +55,19 @@ struct ScanError {
     std::string message;
 };
 
+// Inclusive, 1-based.
+struct LineRange {
+    std::uint32_t first = 0;
+    std::uint32_t last = 0;
+};
+
 struct FileTask {
     std::filesystem::path path;  // filesystem path to open
     std::string display_path;    // normalized relative path for reporting/fingerprints
     std::uint64_t size = 0;
+    std::optional<std::string> content = std::nullopt;  // scanned instead of reading `path`
+    // Report only findings on these lines (sorted). Unset means the whole file.
+    std::optional<std::vector<LineRange>> only_lines = std::nullopt;
 };
 
 struct ScanOptions {

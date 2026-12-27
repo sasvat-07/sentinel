@@ -13,6 +13,7 @@
 #include "sentinel/core/finding.hpp"
 #include "sentinel/core/parallel.hpp"
 #include "sentinel/core/ruleset.hpp"
+#include "sentinel/git/git_utils.hpp"
 #include "sentinel/report/json_reporter.hpp"
 #include "sentinel/report/text_reporter.hpp"
 #include "sentinel/scanner/file_discovery.hpp"
@@ -55,6 +56,8 @@ int main(int argc, char** argv) {
     bool verbose = false;
     bool no_redact = false;
     bool strict = false;
+    bool staged = false;
+    bool hook = false;
     bool no_entropy = false;
 
     scan_cmd->add_option("path", target_path, "File or directory path to scan")->default_val(".");
@@ -68,9 +71,16 @@ int main(int argc, char** argv) {
     scan_cmd->add_option("--exclude", excludes, "Extra glob/substring pattern to exclude");
     scan_cmd->add_option("--config", config_file,
                          "Config file to use instead of the repository's sentinel.toml");
+    auto* staged_opt = scan_cmd->add_flag(
+        "--staged", staged, "Scan only lines added in the git index (what will be committed)");
+    auto* hook_opt = scan_cmd->add_flag(
+        "--hook", hook, "Pre-commit mode: --staged --strict, plus advice when blocking");
     scan_cmd->add_option("--baseline", baseline_file, "Ignore findings listed in this baseline");
-    scan_cmd->add_option("--baseline-write", baseline_write_file,
-                         "Write all current findings to a baseline (hashes only) and exit 0");
+    scan_cmd
+        ->add_option("--baseline-write", baseline_write_file,
+                     "Write all current findings to a baseline (hashes only) and exit 0")
+        ->excludes(staged_opt)
+        ->excludes(hook_opt);
     auto* workers_opt = scan_cmd
                             ->add_option("-j,--workers,--jobs", workers,
                                          "Worker threads (0 = automatic, honoring OMP_NUM_THREADS)")
@@ -89,8 +99,9 @@ int main(int argc, char** argv) {
         return app.exit(e) == 0 ? kExitClean : kExitError;
     }
 
-    if (!*scan_cmd) {
-        return kExitError;
+    if (hook) {
+        staged = true;
+        strict = true;
     }
 
     const double total_t0 = par_now();
@@ -159,7 +170,12 @@ int main(int argc, char** argv) {
 
     // Stage A: Discover & filter.
     const double discover_t0 = par_now();
-    auto disc_res = sentinel::discover_files(target, opt);
+    if (staged && !repo_root) {
+        std::cerr << "error: --staged needs a git repository\n";
+        return kExitError;
+    }
+    auto disc_res =
+        staged ? sentinel::discover_staged(*repo_root, opt) : sentinel::discover_files(target, opt);
     const double discover_s = par_now() - discover_t0;
     if (!disc_res) {
         std::cerr << "error: " << disc_res.error().message << "\n";
@@ -175,6 +191,7 @@ int main(int argc, char** argv) {
     result.errors.insert(result.errors.begin(), disc.errors.begin(), disc.errors.end());
     sentinel::sort_errors(result.errors);
 
+    for (const auto& note : disc.notes) std::cerr << "note: " << note << "\n";
     // Emit non-fatal scan warnings to stderr (never containing secrets).
     for (const auto& err : result.errors) {
         std::cerr << "warning: " << err.file << ": " << err.message << "\n";
@@ -236,9 +253,19 @@ int main(int argc, char** argv) {
         return kExitInterrupted;
     }
     if (!result.findings.empty()) {
+        if (hook) {
+            std::cerr << "\nsentinel: commit blocked. Remove the secret(s) above, git add, and "
+                         "commit again.\n"
+                         "sentinel: false alarm? Add it to a baseline or allowlist, or bypass once "
+                         "with SKIP=sentinel git commit\n";
+        }
         return kExitFindings;
     }
     if (opt.strict && !result.errors.empty()) {
+        if (hook) {
+            std::cerr << "sentinel: commit blocked because some staged files could not be fully "
+                         "scanned (see warnings above).\n";
+        }
         return kExitError;
     }
     return kExitClean;

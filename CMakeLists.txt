@@ -100,6 +100,7 @@ add_library(
     src/detector/starter_rules.cpp
     src/detector/scanner.cpp
     src/git/subprocess.cpp
+    src/git/git_utils.cpp
     src/scanner/file_discovery.cpp
     src/scanner/file_scanner.cpp
     src/scanner/parallel_scan.cpp
@@ -173,6 +174,7 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_parallel_scan.cpp
         tests/test_config.cpp
         tests/test_baseline.cpp
+        tests/test_staged.cpp
         tests/test_cli.cpp
     )
 
