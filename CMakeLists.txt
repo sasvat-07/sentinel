@@ -162,6 +162,7 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_discovery.cpp
         tests/test_edge_cases.cpp
         tests/test_thread_safety.cpp
+        tests/test_parallel_scan.cpp
         tests/test_cli.cpp
     )
 

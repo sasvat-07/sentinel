@@ -51,6 +51,8 @@ void write_json_report(std::ostream& out, const ScanResult& result, const Report
             {"scan_s", result.timings.scan_s},
             {"merge_sort_s", result.timings.merge_sort_s},
             {"busy_max_s", result.timings.busy_max_s},
+            {"busy_mean_s", result.timings.busy_mean_s},
+            {"threads", result.timings.threads},
         };
     }
 

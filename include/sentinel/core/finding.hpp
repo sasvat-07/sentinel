@@ -69,8 +69,8 @@ struct ScanOptions {
     double entropy_base64_threshold = 4.5;
     double entropy_hex_threshold = 3.0;
     bool enable_entropy_pass = true;
-    int workers = 0;               // 0 = auto (stored for Phase 2; serial in Phase 1)
-    long parallel_min_files = 16;  // Phase 2 OpenMP if-clause threshold
+    int workers = 0;               // 0 = automatic
+    long parallel_min_files = 16;  // scans of this many files or fewer stay serial
     bool follow_symlinks = false;
     bool strict = false;  // Exit 2 on scan errors even with no findings
     std::vector<std::string> extra_excludes;
@@ -82,7 +82,9 @@ struct StageTimings {
     double scan_s = 0.0;
     double merge_sort_s = 0.0;
     double report_s = 0.0;
-    double busy_max_s = 0.0;
+    double busy_max_s = 0.0;   // busiest thread
+    double busy_mean_s = 0.0;  // mean over the team; max/mean is the load imbalance
+    int threads = 1;           // team size requested for the scan stage
     double total_s = 0.0;
 };
 

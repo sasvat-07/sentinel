@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
     scan_cmd->add_option("--exclude", excludes, "Extra glob/substring pattern to exclude");
     scan_cmd
         ->add_option("-j,--workers,--jobs", workers,
-                     "Worker threads (0 = automatic; stored for Phase 2, serial in Phase 1)")
+                     "Worker threads (0 = automatic, honoring OMP_NUM_THREADS)")
         ->check(CLI::NonNegativeNumber)
         ->default_val(0);
     scan_cmd->add_flag("--timing", timing, "Print per-stage wall-clock timing to stderr");
@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
         std::cerr << "[sentinel] version=" << SENTINEL_VERSION
                   << " openmp=" << (par_enabled() ? "on" : "off")
                   << " requested_workers=" << opt.workers
-                  << " effective_workers=" << effective_workers << " (phase-1 execution: serial)\n";
+                  << " effective_workers=" << effective_workers << "\n";
     }
 
     // Compile starter RuleSet once before scanning (immutable thereafter).
@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
     }
     auto disc = std::move(disc_res.value());
 
-    // Stage B & C: Scan (serial in Phase 1) and deterministic merge/sort.
+    // Stage B & C: Parallel scan, then deterministic merge/sort.
     sentinel::ScanResult result = sentinel::scan_files(disc.tasks, rules, opt, g_stop_flag);
     result.timings.discover_s = discover_s;
     result.files_discovered = disc.files_discovered;
@@ -156,7 +156,9 @@ int main(int argc, char** argv) {
                   << std::setprecision(4) << "  merge_sort: " << result.timings.merge_sort_s
                   << " s\n"
                   << "  report:     " << result.timings.report_s << " s\n"
-                  << "  busy_max:   " << result.timings.busy_max_s << " s\n"
+                  << "  busy:       max=" << result.timings.busy_max_s
+                  << " s mean=" << result.timings.busy_mean_s
+                  << " s threads=" << result.timings.threads << "\n"
                   << "  total:      " << result.timings.total_s << " s\n"
                   << "  files:      discovered=" << result.files_discovered
                   << " scanned=" << result.files_scanned << " skipped=" << result.files_skipped
