@@ -42,12 +42,13 @@ bool is_builtin_excluded_dir(std::string_view name) {
 
 std::string normalize_display_path(const std::filesystem::path& root,
                                    const std::filesystem::path& full) {
-    std::error_code ec;
-    const auto rel = std::filesystem::relative(full, root, ec);
-    if (!ec && !rel.empty()) {
-        return rel.generic_string();
-    }
-    return full.generic_string();
+    // Every path is built by appending to `root`, so no file system access is needed.
+    std::string_view rel = full.native();
+    const std::string_view base = root.native();
+    if (!rel.starts_with(base)) return full.generic_string();
+    rel.remove_prefix(base.size());
+    while (rel.starts_with('/')) rel.remove_prefix(1);
+    return rel.empty() ? "." : std::string(rel);
 }
 
 // Minimal glob matcher supporting '*', '?', and literal characters.
@@ -124,11 +125,8 @@ bool is_ignored_by_rules(const std::vector<IgnoreRule>& rules, const std::filesy
     bool ignored = false;
     for (const auto& r : rules) {
         if (r.dir_only && !is_dir) continue;
-        std::error_code ec;
-        const auto rel = std::filesystem::relative(path, r.base_dir, ec);
-        if (ec) continue;
-        const std::string rel_str = rel.generic_string();
-        if (rel_str.empty() || rel_str.rfind("..", 0) == 0) continue;
+        // Rules only apply below the directory of their file, and the walk drops them on leaving it.
+        const std::string rel_str = normalize_display_path(r.base_dir, path);
 
         bool matched = false;
         if (r.anchored) {
@@ -441,6 +439,10 @@ Result<DiscoveryResult> discover_files(const std::filesystem::path& target_path,
 
     // Prefer git ls-files when inside a git repository.
     if (try_git_discover(target_path, opt, result)) {
+        if (result.files_discovered == 0) {
+            result.notes.push_back(target_path.string() +
+                                   ": nothing to scan; Git tracks no files here, or ignores them");
+        }
         return Result<DiscoveryResult>::ok(std::move(result));
     }
 
