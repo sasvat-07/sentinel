@@ -1,0 +1,98 @@
+# Repositories used to score accuracy. See README.md for what each role means.
+
+[[corpus]]
+name = "leaky-repo"
+url = "https://github.com/Plazmaz/leaky-repo"
+commit = "2e951359cac53addbee56437da3ffb546e3dfe24"
+role = "tune"
+labels = "leaky-repo.csv"
+
+[[corpus]]
+name = "flask"
+url = "https://github.com/pallets/flask"
+commit = "49943b5a94413a530761350f04e896f76e8d620e"
+role = "clean"
+
+[[corpus]]
+name = "express"
+url = "https://github.com/expressjs/express"
+commit = "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+role = "clean"
+
+[[corpus]]
+name = "fmt"
+url = "https://github.com/fmtlib/fmt"
+commit = "eef3f7c2ac652512f11a784cef7916486d68ba09"
+role = "clean"
+
+[[corpus]]
+name = "requests"
+url = "https://github.com/psf/requests"
+commit = "411597aec6a58dd07c89e27edfd3c092fc5a9cb8"
+role = "clean"
+
+[[corpus]]
+name = "gin"
+url = "https://github.com/gin-gonic/gin"
+commit = "83c3daf63456e7c05774e27678c345cad2f11a8d"
+role = "clean"
+
+[[corpus]]
+name = "wrongsecrets"
+url = "https://github.com/OWASP/wrongsecrets"
+commit = "c32014bc4b589b591bc89235bd6e450bc2111b1d"
+role = "heldout"
+
+[[corpus]]
+name = "django"
+url = "https://github.com/django/django"
+commit = "bb4be85f88aa6535bcebf2cf2f7ea5661d8b45b5"
+role = "clean-heldout"
+
+[[corpus]]
+name = "redis"
+url = "https://github.com/redis/redis"
+commit = "a69622cf98a9dc4a18629b7603360e4e1cab0ed8"
+role = "clean-heldout"
+
+[[corpus]]
+name = "vue-core"
+url = "https://github.com/vuejs/core"
+commit = "2f58b13776679d67f1de87f45e148d72ea73ef9e"
+role = "clean-heldout"
+
+[[corpus]]
+name = "rails"
+url = "https://github.com/rails/rails"
+commit = "e4cb33fb65dfe30bf2fb6cd95a8212f94df5031d"
+role = "clean"
+
+[[corpus]]
+name = "curl"
+url = "https://github.com/curl/curl"
+commit = "8614f13ce32f25de58a7d523348060c6a9017d13"
+role = "clean"
+
+[[corpus]]
+name = "vite"
+url = "https://github.com/vitejs/vite"
+commit = "744c1c3c6a98234674b51a081467c4c17e16337f"
+role = "clean"
+
+[[corpus]]
+name = "axios"
+url = "https://github.com/axios/axios"
+commit = "336118113ba94460b58e93842315e8701163ab9f"
+role = "clean"
+
+[[corpus]]
+name = "ansible"
+url = "https://github.com/ansible/ansible"
+commit = "c27ae0968dfa143a908519e396b89db35d1a12bd"
+role = "clean"
+
+[[corpus]]
+name = "prometheus"
+url = "https://github.com/prometheus/prometheus"
+commit = "e35825187246efe0da4728c9b1819c4392affcdc"
+role = "clean"

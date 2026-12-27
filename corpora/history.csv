@@ -1,0 +1,49 @@
+note,corpus,role,tp,fp,fn,precision,recall,f1,fp_per_kloc
+first scored version,synthetic,tune,560,512,25,0.522,0.957,0.676,14.0090
+first scored version,leaky-repo,tune,76,0,15,1.000,0.835,0.910,0.0000
+first scored version,flask,clean,0,0,0,-,-,-,0.0000
+first scored version,express,clean,0,0,0,-,-,-,0.0000
+first scored version,fmt,clean,0,0,0,-,-,-,0.0000
+first scored version,requests,clean,0,3,0,0.000,-,-,0.1064
+first scored version,gin,clean,0,0,0,-,-,-,0.0000
+after tuning,synthetic,tune,582,0,3,1.000,0.995,0.997,0.0000
+after tuning,leaky-repo,tune,80,0,11,1.000,0.879,0.936,0.0000
+after tuning,flask,clean,0,0,0,-,-,-,0.0000
+after tuning,express,clean,0,0,0,-,-,-,0.0000
+after tuning,fmt,clean,0,0,0,-,-,-,0.0000
+after tuning,requests,clean,0,0,0,-,-,-,0.0000
+after tuning,gin,clean,0,0,0,-,-,-,0.0000
+"held-out, rules frozen",synthetic,heldout,657,0,4,1.000,0.994,0.997,0.0000
+"held-out, rules frozen",django,clean-heldout,0,31,0,0.000,-,-,0.0275
+"held-out, rules frozen",redis,clean-heldout,0,53,0,0.000,-,-,0.0769
+"held-out, rules frozen",vue-core,clean-heldout,0,48,0,0.000,-,-,0.2264
+"larger clean set, before second tuning round",synthetic,tune,582,0,3,1.000,0.995,0.997,0.0000
+"larger clean set, before second tuning round",leaky-repo,tune,80,0,11,1.000,0.879,0.936,0.0000
+"larger clean set, before second tuning round",flask,clean,0,0,0,-,-,-,0.0000
+"larger clean set, before second tuning round",express,clean,0,0,0,-,-,-,0.0000
+"larger clean set, before second tuning round",fmt,clean,0,0,0,-,-,-,0.0000
+"larger clean set, before second tuning round",requests,clean,0,0,0,-,-,-,0.0000
+"larger clean set, before second tuning round",gin,clean,0,0,0,-,-,-,0.0000
+"larger clean set, before second tuning round",rails,clean,0,87,0,0.000,-,-,0.1092
+"larger clean set, before second tuning round",curl,clean,0,98,0,0.000,-,-,0.1473
+"larger clean set, before second tuning round",vite,clean,0,0,0,-,-,-,0.0000
+"larger clean set, before second tuning round",axios,clean,0,8,0,0.000,-,-,0.0708
+"larger clean set, before second tuning round",ansible,clean,0,63,0,0.000,-,-,0.1471
+"larger clean set, before second tuning round",prometheus,clean,0,16,0,0.000,-,-,0.0243
+after second tuning round,synthetic,tune,582,0,3,1.000,0.995,0.997,0.0000
+after second tuning round,leaky-repo,tune,79,0,12,1.000,0.868,0.929,0.0000
+after second tuning round,flask,clean,0,0,0,-,-,-,0.0000
+after second tuning round,express,clean,0,0,0,-,-,-,0.0000
+after second tuning round,fmt,clean,0,0,0,-,-,-,0.0000
+after second tuning round,requests,clean,0,0,0,-,-,-,0.0000
+after second tuning round,gin,clean,0,0,0,-,-,-,0.0000
+after second tuning round,rails,clean,0,19,0,0.000,-,-,0.0238
+after second tuning round,curl,clean,0,0,0,-,-,-,0.0000
+after second tuning round,vite,clean,0,0,0,-,-,-,0.0000
+after second tuning round,axios,clean,0,0,0,-,-,-,0.0000
+after second tuning round,ansible,clean,0,12,0,0.000,-,-,0.0280
+after second tuning round,prometheus,clean,0,1,0,0.000,-,-,0.0015
+"held-out, second look after tuning on larger clean set",synthetic,heldout,657,0,4,1.000,0.994,0.997,0.0000
+"held-out, second look after tuning on larger clean set",django,clean-heldout,0,6,0,0.000,-,-,0.0053
+"held-out, second look after tuning on larger clean set",redis,clean-heldout,0,4,0,0.000,-,-,0.0058
+"held-out, second look after tuning on larger clean set",vue-core,clean-heldout,0,0,0,-,-,-,0.0000
