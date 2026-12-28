@@ -38,7 +38,8 @@ stopwords = ["changeme"]
 `exclude`, `disabled_rules` and allowlists add up across layers; everything else is overridden.
 Unknown keys are warnings. Wrong types and invalid regexes are errors (exit code 2).
 
-`sentinel rules lint [FILE...]` checks rules for mistakes. Without a file it checks the built-in ones.
+`sentinel config [PATH]` checks the config files for a path and shows the resulting settings, with the file each one
+comes from. `sentinel rules lint [FILE...]` checks rules for mistakes. Without a file it checks the built-in ones.
 
 ## What blocks a commit
 
