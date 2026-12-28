@@ -17,8 +17,8 @@ All settings are in [configuration.md](configuration.md), and all options in `se
 
 ## Install
 
-Sentinel runs on Linux and needs Git for commit checks. The release is built for x86-64 and needs glibc 2.34 or
-newer: Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 or later. Alpine is not supported.
+Sentinel runs on Linux and needs Git for commit checks. The release is built for x86-64 and needs glibc 2.35 or
+newer: Debian 12, Ubuntu 22.04, Fedora 36 or later. It also runs on RHEL 9 and AlmaLinux 9. Alpine is not supported.
 
 ```bash
 VERSION=1.0.0
