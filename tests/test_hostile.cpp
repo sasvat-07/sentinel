@@ -90,6 +90,8 @@ TEST_CASE("Special files in place of config files are refused", "[hostile][cli]"
     REQUIRE(guarded(repo, "scan . --config a.py --baseline /dev/zero").exit_code == 2);
     fs::remove(config);
 
+    REQUIRE(guarded(repo, "scan . --config /dev/null").exit_code == 0);
+
     // .sentinelignore is read outside git only. The scan goes on, but reports it.
     fs::remove_all(repo.path / ".git");
     fs::create_symlink("/dev/zero", repo.path / ".sentinelignore");

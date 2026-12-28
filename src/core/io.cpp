@@ -2,6 +2,7 @@
 
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -47,6 +48,8 @@ Result<std::string> read_small_file(const std::filesystem::path& path, std::uint
 
     struct stat st{};
     if (::fstat(fd, &st) != 0) return R::err("unable to read file");
+    // "--config /dev/null" is a common way to ask for no config.
+    if (S_ISCHR(st.st_mode) && st.st_rdev == makedev(1, 3)) return R::ok({});
     if (!S_ISREG(st.st_mode)) return R::err("not a regular file");
     if (static_cast<std::uint64_t>(st.st_size) > max_bytes) return R::err("file is too large");
     std::string text(static_cast<std::size_t>(st.st_size), '\0');

@@ -362,7 +362,7 @@ int assess_confidence(std::string_view line, std::size_t start, std::size_t end,
         const bool secret_name = is_secret_name(name);
         const bool word_value =
             kind == MatchKind::Generic && secret_name && is_words(value) &&
-            // A word can be a password, but not one that names a password: "become_pass".
+            // A word can be a password, but not one that names a password, like "become_pass".
             (!is_password_name(name) ||
              (is_secret_name(value) && value.find_first_of("_-") != std::string_view::npos));
         if (is_descriptive_name(name) || is_ssh_public_key(value) || word_value ||
