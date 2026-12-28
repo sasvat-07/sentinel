@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
-#include <fstream>
 #include <initializer_list>
 #include <iterator>
 #include <set>
@@ -11,6 +10,8 @@
 #include <stdexcept>
 #include <toml++/toml.hpp>
 #include <utility>
+
+#include "sentinel/core/io.hpp"
 
 namespace sentinel {
 namespace {
@@ -205,14 +206,9 @@ Result<Config> parse_config(std::string_view text, const std::string& source,
 }
 
 Result<Config> load_config_file(const std::filesystem::path& path) {
-    std::error_code ec;
-    if (std::filesystem::is_directory(path, ec)) {
-        return Result<Config>::err(path.string() + ": is a directory");
-    }
-    std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) return Result<Config>::err(path.string() + ": unable to open config file");
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    return parse_config(text, path.string(), path.parent_path());
+    const auto text = read_small_file(path);
+    if (!text) return Result<Config>::err(path.string() + ": " + text.error().message);
+    return parse_config(text.value(), path.string(), path.parent_path());
 }
 
 void merge_config(Config& base, Config over) {

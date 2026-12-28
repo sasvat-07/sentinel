@@ -93,6 +93,7 @@ configure_file(cmake/embedded_rules.cpp.in ${PROJECT_BINARY_DIR}/embedded_rules.
 add_library(
     sentinel_core STATIC
     src/core/sha256.cpp
+    src/core/io.cpp
     src/core/ruleset.cpp
     src/core/config.cpp
     src/core/baseline.cpp
@@ -204,6 +205,7 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_rules.cpp
         tests/test_context.cpp
         tests/test_policy.cpp
+        tests/test_hostile.cpp
         tests/test_cli.cpp
     )
 

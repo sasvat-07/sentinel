@@ -7,8 +7,8 @@
 #include <cctype>
 #include <cerrno>
 #include <cstring>
-#include <fstream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "sentinel/core/io.hpp"
 #include "sentinel/git/subprocess.hpp"
 
 namespace sentinel {
@@ -83,11 +84,19 @@ struct IgnoreRule {
     bool negated = false;
 };
 
-void load_ignore_file(const std::filesystem::path& dir, std::vector<IgnoreRule>& rules) {
+void load_ignore_file(const std::filesystem::path& root, const std::filesystem::path& dir,
+                      std::vector<IgnoreRule>& rules, DiscoveryResult& result) {
     const auto ignore_path = dir / ".sentinelignore";
-    std::ifstream in(ignore_path);
-    if (!in.is_open()) return;
+    auto text = read_small_file(ignore_path);
+    if (!text) {
+        if (text.error().code != ENOENT) {
+            result.errors.push_back(
+                {normalize_display_path(root, ignore_path), text.error().message});
+        }
+        return;
+    }
 
+    std::istringstream in(std::move(text.value()));
     std::string line;
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -203,9 +212,9 @@ void consider_candidate(std::filesystem::path full_path, std::string display_pat
 // nullopt outside a git work tree. Fingerprints include the file path, so display paths must not
 // depend on which subdirectory was scanned.
 std::optional<std::string> git_prefix(const std::filesystem::path& dir) {
-    auto top = run_subprocess({"git", "rev-parse", "--show-toplevel"}, dir);
+    auto top = run_git({"rev-parse", "--show-toplevel"}, dir);
     if (!top || top.value().exit_code != 0) return std::nullopt;
-    auto res = run_subprocess({"git", "rev-parse", "--show-prefix"}, dir);
+    auto res = run_git({"rev-parse", "--show-prefix"}, dir);
     if (!res || res.value().exit_code != 0) return std::nullopt;
     std::string prefix = std::move(res.value().stdout_data);
     if (!prefix.empty() && prefix.back() == '\n') prefix.pop_back();
@@ -217,8 +226,7 @@ bool try_git_discover(const std::filesystem::path& target_dir, const ScanOptions
     const auto prefix = git_prefix(target_dir);
     if (!prefix) return false;
 
-    auto ls = run_subprocess(
-        {"git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"}, target_dir);
+    auto ls = run_git({"ls-files", "-z", "--cached", "--others", "--exclude-standard"}, target_dir);
     if (!ls || ls.value().exit_code != 0) {
         return false;
     }
@@ -248,7 +256,7 @@ void walk_dir(const std::filesystem::path& root, const std::filesystem::path& di
               const ScanOptions& opt, std::vector<IgnoreRule>& ignore_rules,
               DiscoveryResult& result) {
     const std::size_t prev_rule_count = ignore_rules.size();
-    load_ignore_file(dir, ignore_rules);
+    load_ignore_file(root, dir, ignore_rules, result);
 
     std::error_code ec;
     std::filesystem::directory_iterator it(
@@ -363,7 +371,7 @@ bool buffer_looks_binary(std::string_view content) {
 std::optional<std::filesystem::path> find_repo_root(const std::filesystem::path& path) {
     std::error_code ec;
     const auto dir = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
-    auto res = run_subprocess({"git", "rev-parse", "--show-toplevel"}, dir);
+    auto res = run_git({"rev-parse", "--show-toplevel"}, dir);
     if (!res || res.value().exit_code != 0) return std::nullopt;
     std::string root = std::move(res.value().stdout_data);
     if (!root.empty() && root.back() == '\n') root.pop_back();

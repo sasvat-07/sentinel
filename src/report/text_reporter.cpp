@@ -4,27 +4,11 @@
 #include <sstream>
 #include <string_view>
 
+#include "sentinel/core/io.hpp"
 #include "sentinel/detector/scanner.hpp"
 
 namespace sentinel {
 namespace {
-
-// Scanned repositories are untrusted: control bytes in a file name could drive the terminal.
-std::string printable(std::string_view s) {
-    static constexpr std::string_view kHex = "0123456789abcdef";
-    std::string out;
-    for (const char c : s) {
-        const auto b = static_cast<unsigned char>(c);
-        if (b < 0x20 || b == 0x7F) {
-            out += "\\x";
-            out += kHex[b >> 4U];
-            out += kHex[b & 0x0FU];
-        } else {
-            out += c;
-        }
-    }
-    return out;
-}
 
 std::string_view severity_color(Severity s) {
     return s >= Severity::High ? "\033[31m" : "\033[33m";

@@ -26,11 +26,14 @@ struct StagedEntry {
 
 Result<std::string> git(const std::filesystem::path& root, std::vector<std::string> args,
                         const std::string* stdin_data = nullptr) {
-    args.insert(args.begin(), {"git", "--literal-pathspecs"});
-    auto res = run_subprocess(args, root, stdin_data);
+    const std::string command = args.front();
+    auto res = run_git(std::move(args), root, stdin_data);
     if (!res) return Result<std::string>::err(res.error());
     if (res.value().exit_code != 0) {
-        return Result<std::string>::err("git " + args[2] + " failed: " + res.value().stderr_data);
+        std::string why = std::move(res.value().stderr_data);
+        while (!why.empty() && why.back() == '\n') why.pop_back();
+        std::replace(why.begin(), why.end(), '\n', ' ');
+        return Result<std::string>::err("git " + command + " failed: " + why);
     }
     return Result<std::string>::ok(std::move(res.value().stdout_data));
 }

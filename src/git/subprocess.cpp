@@ -7,10 +7,12 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 extern char** environ;
@@ -50,7 +52,8 @@ std::string errno_message(int err) {
 
 Result<CommandOutput> run_subprocess(const std::vector<std::string>& args,
                                      const std::filesystem::path& cwd,
-                                     const std::string* stdin_data) {
+                                     const std::string* stdin_data,
+                                     const std::vector<std::string>& extra_env) {
     if (args.empty()) {
         return Result<CommandOutput>::err("run_subprocess called with empty arguments");
     }
@@ -118,8 +121,20 @@ Result<CommandOutput> run_subprocess(const std::vector<std::string>& args,
     }
     argv.push_back(nullptr);
 
+    std::vector<char*> env;
+    for (char** var = environ; *var != nullptr; ++var) {
+        const std::string_view current(*var);
+        const auto name = current.substr(0, current.find('=') + 1);
+        if (std::none_of(extra_env.begin(), extra_env.end(),
+                         [&](const std::string& e) { return e.starts_with(name); })) {
+            env.push_back(*var);
+        }
+    }
+    for (const auto& e : extra_env) env.push_back(const_cast<char*>(e.c_str()));
+    env.push_back(nullptr);
+
     pid_t pid = -1;
-    rc = ::posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
+    rc = ::posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), env.data());
     ::posix_spawn_file_actions_destroy(&actions);
 
     // Close write ends in the parent regardless of spawn result.
@@ -197,6 +212,15 @@ Result<CommandOutput> run_subprocess(const std::vector<std::string>& args,
     }
 
     return Result<CommandOutput>::ok(std::move(output));
+}
+
+Result<CommandOutput> run_git(std::vector<std::string> args, const std::filesystem::path& cwd,
+                              const std::string* stdin_data) {
+    // core.fsmonitor names a program that git starts to list changed files. In a partial clone, git
+    // fetches missing objects, which can start ssh or any program named in the config; an empty
+    // GIT_ALLOW_PROTOCOL forbids every transport and cannot be overridden by the config.
+    args.insert(args.begin(), {"git", "-c", "core.fsmonitor=false", "--literal-pathspecs"});
+    return run_subprocess(args, cwd, stdin_data, {"GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1"});
 }
 
 }  // namespace sentinel
