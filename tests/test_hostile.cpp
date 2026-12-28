@@ -55,6 +55,7 @@ TEST_CASE("A repository's git config cannot run programs", "[hostile][cli]") {
     CHECK(guarded(repo, "scan .").exit_code == 1);
     CHECK_FALSE(fs::exists(marker));
     CHECK(guarded(repo, "scan --staged").exit_code == 1);
+    CHECK(guarded(repo, "config").exit_code == 0);
     CHECK_FALSE(fs::exists(marker));
     fs::remove(marker);
 

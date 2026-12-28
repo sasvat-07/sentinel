@@ -9,6 +9,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <toml++/toml.hpp>
+#include <type_traits>
 #include <utility>
 
 #include "sentinel/core/io.hpp"
@@ -161,6 +162,34 @@ void append(std::vector<T>& base, std::vector<T>& over) {
                 std::make_move_iterator(over.end()));
 }
 
+std::vector<std::string> keys_set(const Settings& s) {
+    std::vector<std::string> keys;
+    const auto add = [&](bool is_set, const char* key) {
+        if (is_set) keys.emplace_back(key);
+    };
+    add(s.max_file_size_mb.has_value(), "max_file_size_mb");
+    add(s.workers.has_value(), "workers");
+    add(s.redact.has_value(), "redact");
+    add(s.entropy.has_value(), "entropy");
+    add(s.fail_on.has_value(), "fail_on");
+    add(s.min_confidence.has_value(), "min_confidence");
+    add(s.baseline.has_value(), "baseline");
+    return keys;
+}
+
+template <typename T>
+std::string toml_text(const T& value) {
+    std::ostringstream out;
+    if constexpr (std::is_same_v<T, std::vector<std::string>>) {
+        toml::array items;
+        for (const auto& item : value) items.push_back(item);
+        out << items;
+    } else {
+        out << toml::value<T>(value);
+    }
+    return out.str();
+}
+
 }  // namespace
 
 Result<Config> parse_config(std::string_view text, const std::string& source,
@@ -265,6 +294,9 @@ Result<Config> load_effective_config(const std::filesystem::path& repo_root,
     for (const auto& file : files) {
         auto layer = load_config_file(file);
         if (!layer) return layer;
+        const std::string name = file.string();
+        cfg.files.push_back(name);
+        for (const auto& key : keys_set(layer.value().settings)) cfg.origins[key] = name;
         merge_config(cfg, std::move(layer.value()));
     }
 
@@ -273,11 +305,48 @@ Result<Config> load_effective_config(const std::filesystem::path& repo_root,
                                      [&](const Rule& r) { return r.id == id; });
         if (it != cfg.rules.end()) {
             cfg.rules.erase(it);
+            ++cfg.disabled_count;
         } else {
             cfg.warnings.push_back("disabled_rules: no rule named '" + id + "'");
         }
     }
     return Result<Config>::ok(std::move(cfg));
+}
+
+std::string describe_config(const Config& config) {
+    const Settings& s = config.settings;
+    const FailPolicy policy;
+    std::ostringstream out;
+    out << "# Effective settings. Command-line flags override them.\n";
+    if (config.files.empty()) out << "# No config file found.\n";
+    for (const auto& f : config.files) out << "# Config file: " << printable(f) << "\n";
+    out << "# Rules: " << config.rules.size() << " active, " << config.disabled_count
+        << " disabled\n\n[settings]\n";
+
+    const auto setting = [&](const char* key, const auto& value) {
+        const auto it = config.origins.find(key);
+        out << key << " = " << toml_text(value) << "  # "
+            << (it == config.origins.end() ? "default" : printable(it->second)) << "\n";
+    };
+    setting("max_file_size_mb",
+            s.max_file_size_mb.value_or(static_cast<double>(ScanOptions{}.max_bytes) / 1048576.0));
+    setting("workers", static_cast<std::int64_t>(s.workers.value_or(0)));
+    setting("redact", s.redact.value_or(true));
+    setting("entropy", s.entropy.value_or(true));
+    setting("fail_on", std::string(to_string(s.fail_on.value_or(policy.fail_on))));
+    setting("min_confidence", s.min_confidence.value_or(policy.min_confidence));
+    if (s.baseline) {
+        setting("baseline", s.baseline->string());
+    } else {
+        out << "# baseline is not set\n";
+    }
+    // Lists add up across files, so no single file is their origin.
+    out << "exclude = " << toml_text(s.exclude) << "\n"
+        << "disabled_rules = " << toml_text(s.disabled_rules) << "\n\n[allowlist]\n"
+        << "paths = " << toml_text(config.allowlist.path_patterns) << "\n"
+        << "regexes = " << toml_text(config.allowlist.regex_patterns) << "\n"
+        << "stopwords = " << toml_text(config.allowlist.stopwords) << "\n";
+    return out.str();
 }
 
 }  // namespace sentinel

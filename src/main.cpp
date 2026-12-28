@@ -97,6 +97,19 @@ sentinel::Result<Project> load_project(const std::filesystem::path& target,
     return R::ok(std::move(project));
 }
 
+int run_config(const std::string& target, const std::string& config_file) {
+    auto project = load_project(target, config_file);
+    if (!project) return fail(project.error().message);
+    auto& config = project.value().config;
+    const std::string text = sentinel::describe_config(config);
+    // Compiling finds mistakes in regexes that parsing does not.
+    const auto rules =
+        sentinel::RuleSet::compile(std::move(config.rules), std::move(config.allowlist));
+    if (!rules) return fail(rules.error().message);
+    std::cout << text;
+    return kExitClean;
+}
+
 int run_rules_lint(const std::vector<std::string>& files) {
     std::vector<std::string> problems;
     std::size_t count = 0;
@@ -230,6 +243,13 @@ int main(int argc, char** argv) {
     scan_cmd->add_flag("--strict", strict, "Exit with code 2 if a file could not be fully scanned");
     scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
 
+    auto* config_cmd =
+        app.add_subcommand("config", "Check the config files and show the settings that apply");
+    config_cmd->add_option("path", target_path, "File or directory path to look up")
+        ->default_val(".");
+    config_cmd->add_option("--config", config_file,
+                           "Config file to use instead of the repository's sentinel.toml");
+
     auto* rules_cmd = app.add_subcommand("rules", "Work with detection rules");
     rules_cmd->require_subcommand(1);
     auto* lint_cmd = rules_cmd->add_subcommand("lint", "Check rules for mistakes");
@@ -248,6 +268,7 @@ int main(int argc, char** argv) {
         return app.exit(e) == 0 ? kExitClean : kExitError;
     }
 
+    if (*config_cmd) return run_config(target_path, config_file);
     if (*lint_cmd) return run_rules_lint(lint_files);
     if (*install_cmd) return run_hook_install();
     if (*remove_cmd) return run_hook_remove();

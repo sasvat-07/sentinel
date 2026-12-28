@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -31,6 +33,11 @@ struct Config {
     std::vector<Rule> rules;
     Allowlist allowlist;                // patterns only; compiled by RuleSet::compile
     std::vector<std::string> warnings;  // e.g. unknown keys
+
+    // Filled by load_effective_config, for `sentinel config`.
+    std::vector<std::string> files;              // config files used, lowest priority first
+    std::map<std::string, std::string> origins;  // setting name -> file that set it
+    std::size_t disabled_count = 0;              // rules removed by disabled_rules
 };
 
 // TOML text of rules/default.toml, compiled into the binary.
@@ -53,5 +60,8 @@ std::filesystem::path user_config_path();
 // instead of it). Missing files are fine, except an explicit one. disabled_rules is applied last.
 Result<Config> load_effective_config(const std::filesystem::path& repo_root,
                                      const std::filesystem::path& explicit_file = {});
+
+// The effective settings as a TOML document, with a comment saying where each value came from.
+std::string describe_config(const Config& config);
 
 }  // namespace sentinel
