@@ -1,0 +1,50 @@
+#compdef sentinel
+
+_sentinel() {
+    local context state state_descr line
+    typeset -A opt_args
+    _arguments -C \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '--version[show the version]' \
+        '1:command:((scan\:"scan files or directories" hook\:"manage the pre-commit hook" config\:"show the settings that apply" rules\:"work with detection rules"))' \
+        '*::argument:->argument'
+    [[ $state == argument ]] || return
+    case $line[1] in
+    scan)
+        _arguments \
+            '(-h --help)'{-h,--help}'[show help]' \
+            '--format[report format]:format:(text json sarif)' \
+            '--output[write the report to a file]:file:_files' \
+            '--staged[scan only lines added in the Git index]' \
+            '--hook[pre-commit mode]' \
+            '--fail-on[lowest severity that fails the scan]:severity:(low medium high critical)' \
+            '--min-confidence[lowest confidence that fails the scan]:number from 0 to 1:' \
+            '--baseline[hide findings listed in a baseline]:file:_files' \
+            '--baseline-write[write findings to a baseline]:file:_files' \
+            '--config[use this config file]:file:_files -g "*.toml"' \
+            '*--exclude[skip matching paths]:pattern:' \
+            '--max-size[skip larger files]:MiB:' \
+            '(-j --workers --jobs)'{-j,--workers,--jobs}'[number of threads]:number:' \
+            '--no-entropy[turn off the check for random-looking strings]' \
+            '--no-redact[show whole secrets]' \
+            '--strict[exit with 2 if a file could not be fully scanned]' \
+            '--timing[print stage timings]' \
+            '--verbose[print the version and thread count]' \
+            '1:path:_files'
+        ;;
+    config)
+        _arguments '(-h --help)'{-h,--help}'[show help]' \
+            '--config[use this config file]:file:_files -g "*.toml"' '1:path:_files'
+        ;;
+    hook)
+        _arguments '(-h --help)'{-h,--help}'[show help]' \
+            '1:command:((install\:"block commits that add secrets" remove\:"remove Sentinel from the hook"))'
+        ;;
+    rules)
+        _arguments '(-h --help)'{-h,--help}'[show help]' \
+            '1:command:((lint\:"check rules for mistakes"))' '*:file:_files -g "*.toml"'
+        ;;
+    esac
+}
+
+_sentinel "$@"

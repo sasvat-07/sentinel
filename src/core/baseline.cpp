@@ -7,6 +7,8 @@
 #include <string_view>
 #include <tuple>
 
+#include "sentinel/core/io.hpp"
+
 namespace sentinel {
 namespace {
 
@@ -24,10 +26,10 @@ Result<Baseline> load_baseline(const std::filesystem::path& path) {
     const auto fail = [&](const std::string& why) {
         return Result<Baseline>::err("baseline " + path.string() + ": " + why);
     };
-    std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) return fail("unable to open file");
+    const auto text = read_small_file(path);
+    if (!text) return fail(text.error().message);
 
-    const auto doc = nlohmann::json::parse(in, nullptr, /*allow_exceptions=*/false);
+    const auto doc = nlohmann::json::parse(text.value(), nullptr, /*allow_exceptions=*/false);
     if (!doc.is_object()) return fail("not a valid JSON baseline");
     const auto version = doc.find("version");
     if (version == doc.end() || *version != kVersion) return fail("unsupported version");
@@ -41,12 +43,12 @@ Result<Baseline> load_baseline(const std::filesystem::path& path) {
             !is_sha256_entry(fp->get_ref<const std::string&>())) {
             return fail("entry without a valid 'sha256:' fingerprint");
         }
-        const auto text = [&](const char* key) {
+        const auto field = [&](const char* key) {
             const auto it = entry.find(key);
             return it != entry.end() && it->is_string() ? it->get<std::string>() : std::string("?");
         };
         baseline.entries.insert_or_assign(fp->get_ref<const std::string&>().substr(kPrefix.size()),
-                                          text("file") + " (" + text("rule_id") + ")");
+                                          field("file") + " (" + field("rule_id") + ")");
     }
     return Result<Baseline>::ok(std::move(baseline));
 }

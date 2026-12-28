@@ -57,7 +57,7 @@ std::string generate_sample(std::size_t target_bytes) {
     static constexpr std::string_view kSecretLines[] = {
         "const char* aws_example = \"AKIAIOSFODNN7EXAMPLE\";\n",
         "const char* gh_example = \"ghp_0123456789abcdefghijklmnopqrstuvwxyz\";\n",
-        "-----BEGIN RSA PRIVATE KEY-----\n",
+        "-----BEGIN RSA PRIVATE KEY-----\n",  // sentinel:ignore (header only, no key)
         "api_key = \"aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+/==\"\n",
     };
 

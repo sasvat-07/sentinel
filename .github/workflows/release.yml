@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      CONTAINER_ENGINE: docker
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the version
+        run: |
+          grep -qx "    VERSION ${TAG#v}" CMakeLists.txt
+          # The section must exist and have a date instead of "unreleased".
+          grep -qE "^## ${TAG#v} - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md
+      - name: Build
+        run: scripts/build_release.sh
+      - name: Test in clean containers
+        run: scripts/test_package.sh "dist/sentinel-${TAG#v}-linux-x86_64.tar.gz"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v h="## ${TAG#v} " 'index($0, h) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          gh release create "$TAG" --verify-tag --title "Sentinel ${TAG#v}" --notes-file notes.md \
+            dist/sentinel-*.tar.gz dist/sentinel-*.tar.gz.sha256

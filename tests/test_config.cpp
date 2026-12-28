@@ -135,6 +135,20 @@ TEST_CASE("CLI honors config files and their precedence", "[config][cli]") {
     REQUIRE(scan({"--config", (dir / "other.toml").string()}).exit_code == 0);
     REQUIRE(scan({"--config", (dir / "missing.toml").string()}).exit_code == 2);
 
+    // `sentinel config` shows each value with the file that set it, as valid TOML.
+    const auto shown =
+        sentinel::run_subprocess({"env", "XDG_CONFIG_HOME=" + (dir / "xdg").string(),
+                                  SENTINEL_BINARY_PATH, "config", (dir / "repo/sub").string()});
+    REQUIRE(shown.value().exit_code == 0);
+    const std::string& text = shown.value().stdout_data;
+    REQUIRE(text.find("workers = 3  # " + (dir / "repo/sentinel.toml").string()) !=
+            std::string::npos);
+    REQUIRE(text.find("redact = true  # default") != std::string::npos);
+    const auto reparsed = parse_config(text, "shown");
+    REQUIRE(reparsed.has_value());
+    REQUIRE(reparsed.value().warnings.empty());
+    REQUIRE(reparsed.value().settings.workers == 3);
+
     // A bad regex fails at load time and names the rule.
     write(dir / "repo/sentinel.toml", "[[rules]]\nid='broken'\nregex='(x'\n");
     res = scan({});

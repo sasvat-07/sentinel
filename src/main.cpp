@@ -13,11 +13,13 @@
 #include <iostream>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "sentinel/core/baseline.hpp"
 #include "sentinel/core/config.hpp"
 #include "sentinel/core/finding.hpp"
+#include "sentinel/core/io.hpp"
 #include "sentinel/core/parallel.hpp"
 #include "sentinel/core/rules_lint.hpp"
 #include "sentinel/core/ruleset.hpp"
@@ -42,6 +44,16 @@ constexpr int kExitFindings = 1;
 constexpr int kExitError = 2;
 constexpr int kExitInterrupted = 130;
 
+// Messages can contain file names and config text from an untrusted repository.
+void say(std::string_view kind, std::string_view text) {
+    std::cerr << kind << ": " << sentinel::printable(text) << "\n";
+}
+
+int fail(std::string_view text) {
+    say("error", text);
+    return kExitError;
+}
+
 // Reports list where secrets are, so the file is readable by its owner only.
 bool write_private_file(const std::string& path, const std::string& text) {
     const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
@@ -59,6 +71,43 @@ bool write_private_file(const std::string& path, const std::string& text) {
         }
     }
     return ::close(fd) == 0 && ok;
+}
+
+struct Project {
+    std::optional<std::filesystem::path> repo_root;
+    sentinel::Config config;
+};
+
+// Load the config that applies to `target`, and print its warnings.
+sentinel::Result<Project> load_project(const std::filesystem::path& target,
+                                       const std::string& config_file) {
+    using R = sentinel::Result<Project>;
+    std::error_code ec;
+    if (!std::filesystem::exists(target, ec)) {
+        return R::err("path does not exist: " + target.string());
+    }
+    Project project;
+    project.repo_root = sentinel::find_repo_root(target);
+    const auto dir = project.repo_root.value_or(
+        std::filesystem::is_directory(target, ec) ? target : target.parent_path());
+    auto config = sentinel::load_effective_config(dir, config_file);
+    if (!config) return R::err(config.error());
+    project.config = std::move(config.value());
+    for (const auto& w : project.config.warnings) say("warning", w);
+    return R::ok(std::move(project));
+}
+
+int run_config(const std::string& target, const std::string& config_file) {
+    auto project = load_project(target, config_file);
+    if (!project) return fail(project.error().message);
+    auto& config = project.value().config;
+    const std::string text = sentinel::describe_config(config);
+    // Compiling finds mistakes in regexes that parsing does not.
+    const auto rules =
+        sentinel::RuleSet::compile(std::move(config.rules), std::move(config.allowlist));
+    if (!rules) return fail(rules.error().message);
+    std::cout << text;
+    return kExitClean;
 }
 
 int run_rules_lint(const std::vector<std::string>& files) {
@@ -79,7 +128,7 @@ int run_rules_lint(const std::vector<std::string>& files) {
         check(sentinel::parse_config(sentinel::embedded_default_config(), "built-in rules"));
     }
     for (const auto& file : files) check(sentinel::load_config_file(file));
-    for (const auto& p : problems) std::cerr << "error: " << p << "\n";
+    for (const auto& p : problems) say("error", p);
     if (!problems.empty()) return kExitError;
     std::cout << count << " rule(s) OK\n";
     return kExitClean;
@@ -90,8 +139,7 @@ int run_hook_install() {
     const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
     const auto res = sentinel::install_hook(std::filesystem::current_path(), self);
     if (!res) {
-        std::cerr << "error: " << res.error().message << "\n";
-        return kExitError;
+        return fail(res.error().message);
     }
     std::cout << "Installed pre-commit hook: " << res.value().string() << "\n";
     return kExitClean;
@@ -100,8 +148,7 @@ int run_hook_install() {
 int run_hook_remove() {
     const auto res = sentinel::remove_hook(std::filesystem::current_path());
     if (!res) {
-        std::cerr << "error: " << res.error().message << "\n";
-        return kExitError;
+        return fail(res.error().message);
     }
     if (res.value().empty()) {
         std::cout << "No Sentinel hook is installed.\n";
@@ -117,11 +164,20 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, handle_signal);
     std::signal(SIGTERM, handle_signal);
 
-    CLI::App app{"Sentinel — C++20 parallel secrets scanner (OpenMP edition)", "sentinel"};
+    CLI::App app{"Sentinel: find hardcoded secrets in files and Git commits", "sentinel"};
+    app.footer("Run 'sentinel SUBCOMMAND --help' for the options of a subcommand.");
     app.set_version_flag("--version", SENTINEL_VERSION);
     app.require_subcommand(1);
 
     auto* scan_cmd = app.add_subcommand("scan", "Scan files or directories for hardcoded secrets");
+
+    scan_cmd->footer(
+        "Exit codes: 0 nothing blocking, 1 blocking findings, 2 error, 130 interrupted.\n"
+        "Examples:\n"
+        "  sentinel scan                          scan the current directory\n"
+        "  sentinel scan --staged                 scan what the next commit adds\n"
+        "  sentinel scan --format sarif --output report.sarif\n"
+        "  sentinel scan --baseline-write .sentinel-baseline.json");
 
     std::string target_path = ".";
     std::string format = "text";
@@ -150,7 +206,8 @@ int main(int argc, char** argv) {
         scan_cmd->add_option("--max-size", max_size_mb, "Maximum file size to scan in MiB")
             ->check(CLI::Range(1e-6, 1048576.0))
             ->default_val(10.0);
-    scan_cmd->add_option("--exclude", excludes, "Extra glob/substring pattern to exclude");
+    scan_cmd->add_option("--exclude", excludes,
+                         "Skip paths that match this glob or contain this text");
     scan_cmd->add_option("--config", config_file,
                          "Config file to use instead of the repository's sentinel.toml");
     auto* staged_opt = scan_cmd->add_flag(
@@ -174,16 +231,24 @@ int main(int argc, char** argv) {
                                                 "Lowest confidence (0-1) that fails the scan")
                                    ->check(CLI::Range(0.0, 1.0))
                                    ->default_val(0.5);
-    auto* workers_opt = scan_cmd
-                            ->add_option("-j,--workers,--jobs", workers,
-                                         "Worker threads (0 = automatic, honoring OMP_NUM_THREADS)")
-                            ->check(CLI::Range(0, 256))
-                            ->default_val(0);
+    auto* workers_opt =
+        scan_cmd
+            ->add_option("-j,--workers,--jobs", workers,
+                         "Worker threads (0 = OMP_NUM_THREADS, else all cores up to 16)")
+            ->check(CLI::Range(0, 256))
+            ->default_val(0);
     scan_cmd->add_flag("--timing", timing, "Print per-stage wall-clock timing to stderr");
-    scan_cmd->add_flag("--verbose", verbose, "Print effective settings and summary to stderr");
+    scan_cmd->add_flag("--verbose", verbose, "Print the version and thread count to stderr");
     scan_cmd->add_flag("--no-redact", no_redact, "Show raw secret values in output");
-    scan_cmd->add_flag("--strict", strict, "Exit with code 2 on scan errors even with no findings");
+    scan_cmd->add_flag("--strict", strict, "Exit with code 2 if a file could not be fully scanned");
     scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
+
+    auto* config_cmd =
+        app.add_subcommand("config", "Check the config files and show the settings that apply");
+    config_cmd->add_option("path", target_path, "File or directory path to look up")
+        ->default_val(".");
+    config_cmd->add_option("--config", config_file,
+                           "Config file to use instead of the repository's sentinel.toml");
 
     auto* rules_cmd = app.add_subcommand("rules", "Work with detection rules");
     rules_cmd->require_subcommand(1);
@@ -203,6 +268,7 @@ int main(int argc, char** argv) {
         return app.exit(e) == 0 ? kExitClean : kExitError;
     }
 
+    if (*config_cmd) return run_config(target_path, config_file);
     if (*lint_cmd) return run_rules_lint(lint_files);
     if (*install_cmd) return run_hook_install();
     if (*remove_cmd) return run_hook_remove();
@@ -214,22 +280,11 @@ int main(int argc, char** argv) {
     const double total_t0 = par_now();
 
     // Settings precedence: CLI flags, repository config, user config, built-in defaults.
-    std::error_code ec;
-    if (!std::filesystem::exists(target_path, ec)) {
-        std::cerr << "error: path does not exist: " << target_path << "\n";
-        return kExitError;
-    }
     const std::filesystem::path target(target_path);
-    const auto repo_root = sentinel::find_repo_root(target);
-    const auto config_dir = repo_root.value_or(
-        std::filesystem::is_directory(target, ec) ? target : target.parent_path());
-    auto config_res = sentinel::load_effective_config(config_dir, config_file);
-    if (!config_res) {
-        std::cerr << "error: " << config_res.error().message << "\n";
-        return kExitError;
-    }
-    sentinel::Config config = std::move(config_res.value());
-    for (const auto& w : config.warnings) std::cerr << "warning: " << w << "\n";
+    auto loaded = load_project(target, config_file);
+    if (!loaded) return fail(loaded.error().message);
+    const auto repo_root = std::move(loaded.value().repo_root);
+    sentinel::Config config = std::move(loaded.value().config);
     const sentinel::Settings& settings = config.settings;
 
     if (max_size_opt->count() == 0) max_size_mb = settings.max_file_size_mb.value_or(max_size_mb);
@@ -268,8 +323,7 @@ int main(int argc, char** argv) {
     if (!baseline_path.empty() && baseline_write_file.empty()) {
         auto res = sentinel::load_baseline(baseline_path);
         if (!res) {
-            std::cerr << "error: " << res.error().message << "\n";
-            return kExitError;
+            return fail(res.error().message);
         }
         baseline = std::move(res.value());
     }
@@ -278,23 +332,20 @@ int main(int argc, char** argv) {
     auto ruleset_res =
         sentinel::RuleSet::compile(std::move(config.rules), std::move(config.allowlist));
     if (!ruleset_res) {
-        std::cerr << "error: " << ruleset_res.error().message << "\n";
-        return kExitError;
+        return fail(ruleset_res.error().message);
     }
     const sentinel::RuleSet rules = std::move(ruleset_res.value());
 
     // Stage A: Discover & filter.
     const double discover_t0 = par_now();
     if (staged && !repo_root) {
-        std::cerr << "error: --staged needs a git repository\n";
-        return kExitError;
+        return fail("--staged needs a git repository");
     }
     auto disc_res =
         staged ? sentinel::discover_staged(*repo_root, opt) : sentinel::discover_files(target, opt);
     const double discover_s = par_now() - discover_t0;
     if (!disc_res) {
-        std::cerr << "error: " << disc_res.error().message << "\n";
-        return kExitError;
+        return fail(disc_res.error().message);
     }
     auto disc = std::move(disc_res.value());
 
@@ -306,10 +357,10 @@ int main(int argc, char** argv) {
     result.errors.insert(result.errors.begin(), disc.errors.begin(), disc.errors.end());
     sentinel::sort_errors(result.errors);
 
-    for (const auto& note : disc.notes) std::cerr << "note: " << note << "\n";
+    for (const auto& note : disc.notes) say("note", note);
     // Emit non-fatal scan warnings to stderr (never containing secrets).
     for (const auto& err : result.errors) {
-        std::cerr << "warning: " << err.file << ": " << err.message << "\n";
+        say("warning", err.file + ": " + err.message);
     }
 
     if (!baseline_write_file.empty()) {
@@ -319,22 +370,22 @@ int main(int argc, char** argv) {
         }
         const auto res = sentinel::write_baseline(baseline_write_file, result.findings);
         if (!res) {
-            std::cerr << "error: " << res.error().message << "\n";
-            return kExitError;
+            return fail(res.error().message);
         }
-        std::cerr << "Wrote " << result.findings.size() << " finding(s) to " << baseline_write_file
-                  << "\n";
+        say("note", "wrote " + std::to_string(result.findings.size()) + " finding(s) to " +
+                        baseline_write_file);
         return kExitClean;
     }
     if (baseline) {
         // A partial scan would make entries for unscanned files look stale.
+        std::error_code ec;
         const bool full_scan = !staged && !result.interrupted && opt.extra_excludes.empty() &&
                                std::filesystem::is_directory(target, ec) &&
                                (!repo_root || std::filesystem::equivalent(target, *repo_root, ec));
         if (full_scan) {
             const auto stale = sentinel::stale_entries(result.findings, *baseline);
             for (const auto& s : stale) {
-                std::cerr << "note: baseline entry no longer found: " << s << "\n";
+                say("note", "baseline entry no longer found: " + s);
             }
             if (!stale.empty()) {
                 std::cerr << "note: refresh the baseline with --baseline-write\n";
@@ -357,11 +408,9 @@ int main(int argc, char** argv) {
     if (output_file.empty()) {
         std::cout << report << std::flush;
     } else if (write_private_file(output_file, report)) {
-        std::cerr << "warning: " << output_file
-                  << " shows where secrets are; do not commit or share it\n";
+        say("warning", output_file + " shows where secrets are; do not commit or share it");
     } else {
-        std::cerr << "error: unable to write " << output_file << "\n";
-        return kExitError;
+        return fail("unable to write " + output_file);
     }
     result.timings.report_s = par_now() - report_t0;
     result.timings.total_s = par_now() - total_t0;

@@ -597,7 +597,7 @@ confidence = 0.75
 [[rules]]
 id = "age-secret-key"
 description = "age encryption secret key"
-regex = '''\b(AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58})\b'''
+regex = '''\b(AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58})\b'''  # sentinel:ignore
 secret_group = 1
 keywords = ["age-secret-key-1"]
 tags = ["crypto"]

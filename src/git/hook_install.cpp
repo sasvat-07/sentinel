@@ -57,7 +57,7 @@ esac
 
 Result<fs::path> hook_path(const fs::path& dir) {
     // Handles worktrees and core.hooksPath.
-    auto res = run_subprocess({"git", "rev-parse", "--git-path", "hooks"}, dir);
+    auto res = run_git({"rev-parse", "--git-path", "hooks"}, dir);
     if (!res) return Result<fs::path>::err(res.error());
     if (res.value().exit_code != 0) {
         return Result<fs::path>::err("not a git repository: " + dir.string());
