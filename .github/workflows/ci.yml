@@ -5,6 +5,9 @@ on:
     branches: [master, main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build-test:
     name: ${{ matrix.name }}
@@ -64,6 +67,9 @@ jobs:
       - name: Lint rules
         run: ./build/${{ matrix.preset }}/sentinel rules lint
 
+      - name: Scan this repository
+        run: ./build/${{ matrix.preset }}/sentinel scan --strict
+
       - name: Check report schemas and accuracy
         if: matrix.preset == 'release'
         run: |
@@ -99,6 +105,18 @@ jobs:
           gcovr --root . --gcov-executable gcov-13 --filter src/core/ --filter src/detector/ \
             --exclude-throw-branches --print-summary --fail-under-line 80 \
             build/coverage/CMakeFiles/sentinel_core.dir
+
+  package:
+    name: package
+    runs-on: ubuntu-24.04
+    env:
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the release tarball
+        run: scripts/build_release.sh
+      - name: Install it and run the demo in clean containers
+        run: scripts/test_package.sh dist/*.tar.gz
 
   format:
     name: clang-format
