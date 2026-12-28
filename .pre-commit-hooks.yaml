@@ -1,0 +1,7 @@
+# For https://pre-commit.com. Sentinel itself must be installed; see docs/user-guide.md.
+- id: sentinel
+  name: sentinel (secrets scan)
+  description: Block commits that add hardcoded secrets.
+  entry: sentinel scan --hook
+  language: system
+  pass_filenames: false
