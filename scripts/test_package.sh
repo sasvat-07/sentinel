@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Install a release tarball in clean containers of several distributions and check that it works.
 # Usage: scripts/test_package.sh dist/sentinel-VERSION-linux-x86_64.tar.gz [IMAGE...]
-# DEBIAN_MIRROR works as in build_release.sh.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 tarball=$(realpath "$1")
 shift
 images=("$@")
-[ ${#images[@]} -gt 0 ] || images=(debian:bookworm-slim ubuntu:22.04 fedora:latest)
+[ ${#images[@]} -gt 0 ] || images=(debian:bookworm-slim ubuntu:22.04 fedora:latest almalinux:9)
 engine=${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}
 
 (cd "$(dirname "$tarball")" && sha256sum --check --quiet "$(basename "$tarball").sha256")
@@ -19,10 +18,8 @@ test_image() {
     cp "$tarball" "$dir/package.tar.gz"
     cp "$root/scripts/demo.sh" "$dir/"
     chmod -R a+rX "$dir"
-    "$engine" run --rm -v "$dir:/in:ro,Z" \
-        -e DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org}" "$1" sh -euc '
+    "$engine" run --rm -v "$dir:/in:ro,Z" "$1" sh -euc '
         if command -v apt-get >/dev/null; then
-            sed -i "s|http://deb.debian.org|$DEBIAN_MIRROR|" /etc/apt/sources.list.d/*.sources || true
             printf "Acquire::Retries 3;\nAcquire::http::Timeout 20;\n" >/etc/apt/apt.conf.d/90sentinel
             apt-get update -q && apt-get install -qy --no-install-recommends git
         else

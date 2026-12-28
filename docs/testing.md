@@ -52,8 +52,7 @@ scripts/build_release.sh                  # dist/sentinel-VERSION-linux-x86_64.t
 scripts/test_package.sh dist/*.tar.gz     # installs it in clean containers and runs scripts/demo.sh
 ```
 
-Both need Podman or Docker. If Debian's download server is slow, set `DEBIAN_MIRROR`, for example to
-`http://ftp.de.debian.org`.
+Both need Podman or Docker.
 
 To publish, set the date in `CHANGELOG.md`, merge, then tag the commit on `main` as `vVERSION` and push the tag. The
 release workflow builds, tests and publishes the tarball.

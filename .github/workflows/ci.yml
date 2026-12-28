@@ -117,6 +117,13 @@ jobs:
         run: scripts/build_release.sh
       - name: Install it and run the demo in clean containers
         run: scripts/test_package.sh dist/*.tar.gz
+      - name: Keep the tarball for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: dist/
+          retention-days: 14
 
   format:
     name: clang-format
