@@ -2,8 +2,8 @@ cmake_minimum_required(VERSION 3.25)
 
 project(
     sentinel
-    VERSION 0.1.0
-    DESCRIPTION "C++20 parallel secrets scanner (OpenMP edition)"
+    VERSION 1.0.0
+    DESCRIPTION "Finds hardcoded secrets in files and Git commits"
     LANGUAGES C CXX
 )
 
@@ -153,7 +153,41 @@ target_link_libraries(
         sentinel_warnings
 )
 
-install(TARGETS sentinel RUNTIME DESTINATION bin)
+# --- Install and package ---
+# The dependencies have install rules of their own, so install only our component:
+#   cmake --install build/release --component sentinel
+include(GNUInstallDirs)
+install(TARGETS sentinel RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT sentinel)
+install(FILES man/sentinel.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 COMPONENT sentinel)
+install(
+    FILES LICENSE THIRD_PARTY_NOTICES.md CHANGELOG.md docs/user-guide.md docs/configuration.md
+    DESTINATION ${CMAKE_INSTALL_DOCDIR}
+    COMPONENT sentinel
+)
+install(
+    FILES completions/sentinel.bash
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/bash-completion/completions
+    RENAME sentinel
+    COMPONENT sentinel
+)
+install(
+    FILES completions/_sentinel
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/zsh/site-functions
+    COMPONENT sentinel
+)
+install(
+    FILES completions/sentinel.fish
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d
+    COMPONENT sentinel
+)
+
+string(TOLOWER ${CMAKE_SYSTEM_NAME} SENTINEL_OS)
+set(CPACK_GENERATOR TGZ)
+set(CPACK_PACKAGE_FILE_NAME sentinel-${PROJECT_VERSION}-${SENTINEL_OS}-${CMAKE_SYSTEM_PROCESSOR})
+set(CPACK_PACKAGE_CHECKSUM SHA256)
+set(CPACK_STRIP_FILES ON)
+set(CPACK_INSTALL_CMAKE_PROJECTS "${PROJECT_BINARY_DIR};sentinel;sentinel;/")
+include(CPack)
 
 # --- Fuzzing ---
 if(SENTINEL_BUILD_FUZZERS)
@@ -206,6 +240,7 @@ if(SENTINEL_BUILD_TESTS)
         tests/test_context.cpp
         tests/test_policy.cpp
         tests/test_hostile.cpp
+        tests/test_docs.cpp
         tests/test_cli.cpp
     )
 
@@ -213,6 +248,7 @@ if(SENTINEL_BUILD_TESTS)
         sentinel_tests
         PRIVATE
             SENTINEL_BINARY_PATH="$<TARGET_FILE:sentinel>"
+            SENTINEL_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
             SENTINEL_RULE_TESTS="${PROJECT_SOURCE_DIR}/rules/tests"
     )
 

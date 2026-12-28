@@ -1,0 +1,195 @@
+.TH SENTINEL 1 "2026-12-28" "sentinel 1.0.0" "User Commands"
+.SH NAME
+sentinel \- find hardcoded secrets in files and Git commits
+.SH SYNOPSIS
+.B sentinel scan
+.RI [ options ]
+.RI [ path ]
+.br
+.B sentinel hook
+.BR install | remove
+.br
+.B sentinel config
+.RB [ \-\-config
+.IR file ]
+.RI [ path ]
+.br
+.B sentinel rules lint
+.RI [ file ...]
+.SH DESCRIPTION
+.B sentinel
+looks for API keys, passwords, private keys and other credentials.
+It combines rules for known formats with a check for random-looking strings, and scans files in parallel.
+.PP
+Each finding has a severity and a confidence from 0 to 1.
+A scan fails only if a finding reaches both limits (see
+.B \-\-fail\-on
+and
+.BR \-\-min\-confidence ).
+Weaker findings are listed as "not blocking".
+.PP
+Inside a Git repository the files Git tracks, and new files it does not ignore, are scanned.
+Elsewhere the directory is walked, honoring
+.I .sentinelignore
+files.
+.SH COMMANDS
+.TP
+.B scan
+Scan a file or directory; the default is the current directory.
+.TP
+.B hook install
+Add Sentinel to the repository's pre-commit hook, so that commits that add secrets are blocked.
+.TP
+.B hook remove
+Remove Sentinel from the hook and leave the rest of it alone.
+.TP
+.B config
+Check the config files that apply to
+.I path
+and show the resulting settings.
+.TP
+.B rules lint
+Check rules for mistakes.
+Without a file, the built-in rules are checked.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show help for
+.B sentinel
+or a subcommand.
+.TP
+.B \-\-version
+Show the version.
+.SS Options of "sentinel scan"
+.TP
+.BR \-\-format " " text | json | sarif
+Report format.
+The default is
+.BR text .
+.TP
+.BI \-\-output " file"
+Write the report to
+.I file
+instead of standard output.
+Only you can read the file.
+.TP
+.B \-\-staged
+Scan only lines added in the Git index, which is what the next commit would add.
+.TP
+.B \-\-hook
+Pre-commit mode:
+.B \-\-staged \-\-strict
+plus advice when a commit is blocked.
+.TP
+.BR \-\-fail\-on " " low | medium | high | critical
+Lowest severity that fails the scan.
+The default is
+.BR medium .
+.TP
+.BI \-\-min\-confidence " number"
+Lowest confidence that fails the scan, from 0 to 1.
+The default is 0.5.
+.TP
+.BI \-\-baseline " file"
+Hide findings listed in this baseline.
+.TP
+.BI \-\-baseline\-write " file"
+Write all current findings to a baseline, as hashes, and exit with 0.
+.TP
+.BI \-\-config " file"
+Use this file instead of the repository's
+.IR sentinel.toml .
+Also an option of
+.BR "sentinel config" .
+.TP
+.BI \-\-exclude " pattern"
+Skip paths that match this glob or contain this text.
+Can be repeated.
+.TP
+.BI \-\-max\-size " MiB"
+Skip larger files.
+The default is 10.
+.TP
+.BI \-j " n" "\fR, \fP\-\-workers" " n" "\fR, \fP\-\-jobs" " n"
+Number of threads.
+0, the default, uses
+.B OMP_NUM_THREADS
+if set, and otherwise all cores up to 16.
+.TP
+.B \-\-no\-entropy
+Turn off the check for random-looking strings.
+.TP
+.B \-\-no\-redact
+Show whole secrets in text and JSON reports.
+.TP
+.B \-\-strict
+Exit with 2 if a file could not be fully scanned.
+.TP
+.B \-\-timing
+Print the time each stage took to standard error.
+.TP
+.B \-\-verbose
+Print the version and thread count to standard error.
+.SH EXIT STATUS
+.TP
+.B 0
+Nothing blocking was found.
+.TP
+.B 1
+Blocking findings.
+.TP
+.B 2
+Error, including wrong usage and invalid config files.
+.TP
+.B 130
+Interrupted.
+.SH ENVIRONMENT
+.TP
+.B SKIP
+If this comma-separated list contains
+.BR sentinel ,
+the installed hook does nothing.
+.TP
+.B OMP_NUM_THREADS
+Number of threads if neither
+.B \-\-workers
+nor a config file sets it.
+.TP
+.B NO_COLOR
+Turns off color.
+.SH FILES
+.TP
+.I sentinel.toml
+Settings, rules and allowlists of a repository.
+.TP
+.I $XDG_CONFIG_HOME/sentinel/config.toml
+The same for one user.
+The default directory is
+.IR ~/.config .
+.TP
+.I .sentinelignore
+Files to skip outside Git repositories, in a simplified
+.I .gitignore
+syntax.
+.SH EXAMPLES
+.TP
+Scan the current directory:
+.B sentinel scan
+.TP
+Block commits that add secrets:
+.B sentinel hook install
+.TP
+Accept today's findings and report only new ones:
+.B sentinel scan \-\-baseline\-write .sentinel\-baseline.json
+.br
+.B sentinel scan \-\-baseline .sentinel\-baseline.json
+.SH LIMITS
+The hook runs on the developer's machine and can be bypassed, for example with
+.BR "git commit \-\-no\-verify" .
+Run Sentinel in CI as well.
+Git history is not scanned, and Sentinel does not check whether a key still works.
+.SH SEE ALSO
+.BR git (1),
+.BR githooks (5)
+.PP
+Full documentation: https://github.com/sasvat\-07/sentinel

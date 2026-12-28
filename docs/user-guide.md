@@ -1,0 +1,183 @@
+# User guide
+
+Sentinel finds API keys, passwords, private keys and other credentials in files, and can stop you from committing
+them.
+
+- [Install](#install)
+- [First scan](#first-scan)
+- [Block commits that add secrets](#block-commits-that-add-secrets)
+- [Start using it in an existing project](#start-using-it-in-an-existing-project)
+- [Deal with false alarms](#deal-with-false-alarms)
+- [Run it in CI](#run-it-in-ci)
+- [What it does not do](#what-it-does-not-do)
+- [Questions](#questions)
+
+All settings are in [configuration.md](configuration.md), and all options in `sentinel scan --help` and
+`man sentinel`.
+
+## Install
+
+Sentinel runs on Linux and needs Git for commit checks. The release is built for x86-64 and needs glibc 2.34 or
+newer: Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 or later. Alpine is not supported.
+
+```bash
+VERSION=1.0.0
+FILE=sentinel-$VERSION-linux-x86_64.tar.gz
+curl -fLO https://github.com/sasvat-07/sentinel/releases/download/v$VERSION/$FILE
+curl -fLO https://github.com/sasvat-07/sentinel/releases/download/v$VERSION/$FILE.sha256
+sha256sum --check $FILE.sha256
+mkdir -p ~/.local && tar -xzf $FILE -C ~/.local --strip-components=1
+sentinel --version
+```
+
+`~/.local/bin` must be in your `PATH`. The archive also has the man page and completions for bash, zsh and fish. To
+install for all users, extract to `/usr/local` with `sudo`.
+
+**From source**, with CMake 3.25, Ninja, Git and GCC 12 or newer:
+
+```bash
+cmake --preset release && cmake --build --preset release
+cmake --install build/release --component sentinel --prefix ~/.local
+```
+
+## First scan
+
+```bash
+sentinel scan            # this directory
+sentinel scan src/app.py
+```
+
+```text
+settings.py:2:8 [critical] aws-access-key-id secret=AKIA**** confidence=1.00 entropy=4.12 fingerprint=734979ae17d5
+```
+
+A line says where the secret is, how bad a leak would be, which rule matched, and how likely it is to be a real
+secret. Findings marked "not blocking" are probably harmless and do not fail the scan.
+
+If the secret is real, **replace it at the provider first**. Removing it from the file is not enough once it was
+pushed or shared. Then load it from the environment or a secret manager.
+
+## Block commits that add secrets
+
+```bash
+cd your-project
+sentinel hook install
+```
+
+From now on `git commit` scans the lines you are adding and stops if it finds a secret. It takes about 20 ms for a
+small commit. An existing shell hook keeps working, and `sentinel hook remove` undoes the installation.
+
+If your team uses [pre-commit](https://pre-commit.com), install Sentinel and add this instead:
+
+```yaml
+repos:
+  - repo: https://github.com/sasvat-07/sentinel
+    rev: v1.0.0
+    hooks:
+      - id: sentinel
+```
+
+This hook looks at staged changes only, so `pre-commit run --all-files` in CI checks nothing. Use `sentinel scan`
+there.
+
+To commit anyway, once: `SKIP=sentinel git commit`.
+
+## Start using it in an existing project
+
+Old findings need not stop you. Record them in a baseline, and Sentinel reports only new ones:
+
+```bash
+sentinel scan                                            # look at what is there
+sentinel scan --baseline-write .sentinel-baseline.json   # accept it for now
+```
+
+```toml
+# sentinel.toml
+[settings]
+baseline = ".sentinel-baseline.json"
+```
+
+Commit both files. The baseline holds hashes, not secrets, but read
+[its limits](configuration.md#baseline) before publishing one: a guessable password can be recovered from its hash.
+Work through the old findings over time, then write the baseline again.
+
+## Deal with false alarms
+
+From the narrowest to the widest:
+
+| To accept | Do this |
+|---|---|
+| One line | Add a `sentinel:ignore` comment to it |
+| Everything found today | Write a baseline |
+| Some paths or values, for one rule | `allowlist` of a rule with the same id in `sentinel.toml` |
+| Some paths or values, for all rules | `[allowlist]` in `sentinel.toml` |
+| A rule | `disabled_rules` |
+| Unlikely matches | Raise `min_confidence` or `fail_on` |
+| All random-looking strings without a known format | `entropy = false` |
+
+`sentinel config` shows the settings that apply and the file each one comes from.
+
+## Run it in CI
+
+A local hook can be skipped, so check again on the server. For GitHub Actions:
+
+```yaml
+name: Secrets
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sentinel:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Sentinel
+        env:
+          VERSION: 1.0.0
+        run: |
+          file=sentinel-$VERSION-linux-x86_64.tar.gz
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/sasvat-07/sentinel/releases/download/v$VERSION/$file"
+          curl -fsSLO "https://github.com/sasvat-07/sentinel/releases/download/v$VERSION/$file.sha256"
+          sha256sum --check "$file.sha256"
+          mkdir sentinel && tar -xzf "$file" -C sentinel --strip-components=1
+          echo "$RUNNER_TEMP/sentinel/bin" >> "$GITHUB_PATH"
+      - run: sentinel scan --strict
+```
+
+To show findings in GitHub's code scanning, use `sentinel scan --format sarif --output sentinel.sarif` and upload the
+file with `github/codeql-action/upload-sarif`.
+
+The exit code is 0 if nothing blocks, 1 if something does, 2 for an error and 130 if interrupted.
+
+## What it does not do
+
+- **It cannot enforce anything on a developer's machine.** `git commit --no-verify` skips every hook.
+- **It does not scan Git history**, only current files or staged changes.
+- **It does not check whether a key still works**, and never uses the network.
+- **It misses some secrets.** A password that looks like an ordinary word, in a place with no telling name, cannot be
+  recognized. See the [accuracy report](https://github.com/sasvat-07/sentinel/blob/main/docs/reports/accuracy.md).
+- **It skips** binary files, files over 10 MiB (`max_file_size_mb`), symbolic links, and secrets that are encoded or
+  inside archives.
+- **A repository can configure its own scan.** Its `sentinel.toml` can turn rules off. When you scan code you do not
+  trust, use your own file with `--config`, and look for `sentinel:ignore` comments, which are counted in the summary.
+
+## Questions
+
+**The hook says that sentinel was not found.** The binary was moved or removed. Install it again and run
+`sentinel hook install`, or bypass it once with `SKIP=sentinel git commit`.
+
+**It says there is nothing to scan.** Inside a Git repository, Sentinel skips files that Git ignores. Name a file
+directly to scan it anyway.
+
+**Why did it not report my test key?** Placeholders and values in test or documentation paths get a low confidence.
+They are listed as "not blocking". To make them block, use `--min-confidence 0`.
+
+**Can I use it with a repository I do not trust?** Yes, with the limit above. Sentinel does not run anything from the
+repository, including commands in its Git config. Details are in the
+[security review](https://github.com/sasvat-07/sentinel/blob/main/docs/security.md).
+
+**It crashes with `OMP_STACKSIZE` set.** Values below 64K leave the threads too little memory. Unset it, or use the
+default.
+
+**How do I use fewer cores?** `-j 2`, or `workers = 2` in `sentinel.toml`. The result is the same for any number.
