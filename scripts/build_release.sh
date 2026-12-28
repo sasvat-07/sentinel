@@ -13,11 +13,11 @@ mkdir -p "$out"
 git -C "$root" archive --format=tar HEAD | "$engine" run --rm -i \
     -e DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org}" debian:bookworm sh -euc '
     exec 3>&1 1>&2
+    mkdir /src && tar -x -C /src  # before anything else can read stdin
     sed -i "s|http://deb.debian.org|$DEBIAN_MIRROR|" /etc/apt/sources.list.d/debian.sources
     printf "Acquire::Retries 3;\nAcquire::http::Timeout 20;\n" >/etc/apt/apt.conf.d/90sentinel
     apt-get update -q
     apt-get install -qy --no-install-recommends ca-certificates cmake g++ git ninja-build >/dev/null
-    mkdir /src && tar -x -C /src
     cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSENTINEL_BUILD_TESTS=OFF \
         -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
         -DOpenMP_gomp_LIBRARY="$(g++ -print-file-name=libgomp.a)"
