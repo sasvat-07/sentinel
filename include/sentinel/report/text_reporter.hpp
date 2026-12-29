@@ -12,7 +12,8 @@ struct ReportOptions {
     std::size_t redact_visible_chars = 4;
     // JSON only. Off by default so identical scans produce byte-identical reports.
     bool include_timings = false;
-    bool color = false;  // text only
+    bool color = false;    // text only
+    bool details = false;  // text only: add entropy and fingerprint columns
     FailPolicy policy;
 };
 

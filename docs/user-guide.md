@@ -48,11 +48,30 @@ sentinel scan src/app.py
 ```
 
 ```text
-settings.py:2:8 [critical] aws-access-key-id secret=AKIA**** confidence=1.00 entropy=4.12 fingerprint=734979ae17d5
+SECRETS (1)
+
+  SEVERITY  CONFIDENCE  RULE               SECRET    LOCATION
+  critical  1.00        aws-access-key-id  AKIA****  settings.py:2:8
+
+NOT BLOCKING (1)
+
+  SEVERITY  CONFIDENCE  RULE              SECRET    LOCATION
+  medium    0.40        generic-password  gRX7****  tests/test_login.py:2:17
+
+Found 1 secret: 1 critical (4 files scanned).
+1 weaker match does not block: low confidence or severity.
 ```
 
-A line says where the secret is, how bad a leak would be, which rule matched, and how likely it is to be a real
-secret. Findings marked "not blocking" are probably harmless and do not fail the scan.
+| Column | Meaning |
+|---|---|
+| Severity | How bad a leak would be |
+| Confidence | How likely it is to be a real secret, from 0 to 1 |
+| Rule | What kind of secret it looks like |
+| Secret | Its first four characters |
+| Location | File, line and column |
+
+Findings under "NOT BLOCKING" are probably harmless and do not fail the scan. `--verbose` adds how random each secret
+looks (entropy) and its fingerprint. For scripts, use `--format json`; the text layout may change.
 
 If the secret is real, **replace it at the provider first**. Removing it from the file is not enough once it was
 pushed or shared. Then load it from the environment or a secret manager.
@@ -171,7 +190,7 @@ The exit code is 0 if nothing blocks, 1 if something does, 2 for an error and 13
 directly to scan it anyway.
 
 **Why did it not report my test key?** Placeholders and values in test or documentation paths get a low confidence.
-They are listed as "not blocking". To make them block, use `--min-confidence 0`.
+They are listed under "NOT BLOCKING". To make them block, use `--min-confidence 0`.
 
 **Can I use it with a repository I do not trust?** Yes, with the limit above. Sentinel does not run anything from the
 repository, including commands in its Git config. Details are in the

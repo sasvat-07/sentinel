@@ -26,7 +26,7 @@ A scan fails only if a finding reaches both limits (see
 .B \-\-fail\-on
 and
 .BR \-\-min\-confidence ).
-Weaker findings are listed as "not blocking".
+Weaker findings are listed under "NOT BLOCKING".
 .PP
 Inside a Git repository the files Git tracks, and new files it does not ignore, are scanned.
 Elsewhere the directory is walked, honoring
@@ -129,7 +129,8 @@ Exit with 2 if a file could not be fully scanned.
 Print the time each stage took to standard error.
 .TP
 .B \-\-verbose
-Print the version and thread count to standard error.
+Add entropy and fingerprint columns to the text report, and print the version and thread count to
+standard error.
 .SH EXIT STATUS
 .TP
 .B 0
