@@ -21,6 +21,31 @@ Sentinel runs on Linux and needs Git for commit checks. The release is built for
 newer: Debian 12, Ubuntu 22.04, Fedora 36 or later. It also runs on RHEL 9 and AlmaLinux 9. Alpine is not supported.
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/sasvat-07/sentinel/main/install.sh | sh
+```
+
+This downloads the latest release, verifies its checksum and installs it in `~/.local`, without `sudo`. It does not
+change your shell settings or add Git hooks. It says so if `~/.local/bin` is missing from your `PATH`. Run it again to
+upgrade.
+
+To read the script first, download it and run `sh install.sh`. Other uses:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sasvat-07/sentinel/main/install.sh | VERSION=1.0.0 sh
+curl -fsSL https://raw.githubusercontent.com/sasvat-07/sentinel/main/install.sh | sudo PREFIX=/usr/local sh
+curl -fsSL https://raw.githubusercontent.com/sasvat-07/sentinel/main/install.sh | sh -s -- --uninstall
+```
+
+Before uninstalling, run `sentinel hook remove` in the repositories that use the hook. Otherwise it blocks their
+commits, because it cannot scan them.
+
+The man page and the completions for bash (with the `bash-completion` package) and fish work right away. For zsh, add
+this to `~/.zshrc` before `compinit`:
+`fpath=(~/.local/share/zsh/site-functions $fpath)`.
+
+**By hand:**
+
+```bash
 VERSION=1.0.0
 FILE=sentinel-$VERSION-linux-x86_64.tar.gz
 curl -fLO https://github.com/sasvat-07/sentinel/releases/download/v$VERSION/$FILE
@@ -29,9 +54,6 @@ sha256sum --check $FILE.sha256
 mkdir -p ~/.local && tar -xzf $FILE -C ~/.local --strip-components=1
 sentinel --version
 ```
-
-`~/.local/bin` must be in your `PATH`. The archive also has the man page and completions for bash, zsh and fish. To
-install for all users, extract to `/usr/local` with `sudo`.
 
 **From source**, with CMake 3.25, Ninja, Git and GCC 12 or newer:
 

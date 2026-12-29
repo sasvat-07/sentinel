@@ -24,6 +24,8 @@ jobs:
         run: scripts/build_release.sh
       - name: Test in clean containers
         run: scripts/test_package.sh "dist/sentinel-${TAG#v}-linux-x86_64.tar.gz"
+      - name: Test the install script
+        run: scripts/test_install.sh "dist/sentinel-${TAG#v}-linux-x86_64.tar.gz"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
