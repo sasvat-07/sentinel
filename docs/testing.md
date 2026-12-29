@@ -50,9 +50,10 @@ The first run downloads the pinned repositories and Gitleaks into `~/.cache`.
 ```bash
 scripts/build_release.sh                  # dist/sentinel-VERSION-linux-x86_64.tar.gz and .sha256
 scripts/test_package.sh dist/*.tar.gz     # installs it in clean containers and runs scripts/demo.sh
+scripts/test_install.sh dist/*.tar.gz     # tests install.sh, including damaged downloads
 ```
 
-Both need Podman or Docker.
+The first two need Podman or Docker.
 
 To publish, set the date in `CHANGELOG.md`, merge, then tag the commit on `main` as `vVERSION` and push the tag. The
 release workflow builds, tests and publishes the tarball.

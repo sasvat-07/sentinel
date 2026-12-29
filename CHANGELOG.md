@@ -9,4 +9,5 @@ First release.
 - Severity and confidence decide what blocks. Placeholders, test files and comments count for less.
 - Baselines, allowlists and `sentinel:ignore` comments for findings that are already known or accepted.
 - Text, JSON and SARIF reports. Secrets are shortened in text and JSON, and left out of SARIF.
+- `install.sh` installs, upgrades and removes Sentinel on 64-bit Intel/AMD Linux.
 - Settings and rules in `sentinel.toml`; `sentinel config` shows what applies and where it comes from.
