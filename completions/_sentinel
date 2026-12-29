@@ -29,7 +29,7 @@ _sentinel() {
             '--no-redact[show whole secrets]' \
             '--strict[exit with 2 if a file could not be fully scanned]' \
             '--timing[print stage timings]' \
-            '--verbose[print the version and thread count]' \
+            '--verbose[show more details]' \
             '1:path:_files'
         ;;
     config)

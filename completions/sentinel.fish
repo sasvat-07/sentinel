@@ -30,4 +30,4 @@ complete -c sentinel -n '__fish_seen_subcommand_from scan' -l no-entropy -d 'Tur
 complete -c sentinel -n '__fish_seen_subcommand_from scan' -l no-redact -d 'Show whole secrets'
 complete -c sentinel -n '__fish_seen_subcommand_from scan' -l strict -d 'Exit with 2 if a file could not be fully scanned'
 complete -c sentinel -n '__fish_seen_subcommand_from scan' -l timing -d 'Print stage timings'
-complete -c sentinel -n '__fish_seen_subcommand_from scan' -l verbose -d 'Print the version and thread count'
+complete -c sentinel -n '__fish_seen_subcommand_from scan' -l verbose -d 'Show more details'

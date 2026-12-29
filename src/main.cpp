@@ -238,7 +238,9 @@ int main(int argc, char** argv) {
             ->check(CLI::Range(0, 256))
             ->default_val(0);
     scan_cmd->add_flag("--timing", timing, "Print per-stage wall-clock timing to stderr");
-    scan_cmd->add_flag("--verbose", verbose, "Print the version and thread count to stderr");
+    scan_cmd->add_flag("--verbose", verbose,
+                       "Add entropy and fingerprints to the text report, and print the version "
+                       "and thread count to stderr");
     scan_cmd->add_flag("--no-redact", no_redact, "Show raw secret values in output");
     scan_cmd->add_flag("--strict", strict, "Exit with code 2 if a file could not be fully scanned");
     scan_cmd->add_flag("--no-entropy", no_entropy, "Disable entropy-based detection pass");
@@ -400,6 +402,7 @@ int main(int argc, char** argv) {
     rep_opt.redact = !no_redact && settings.redact.value_or(true);
     rep_opt.include_timings = timing;
     rep_opt.policy = policy;
+    rep_opt.details = verbose;
     rep_opt.color =
         output_file.empty() && ::isatty(STDOUT_FILENO) == 1 && std::getenv("NO_COLOR") == nullptr;
     const std::string report = format == "json"    ? sentinel::format_json_report(result, rep_opt)

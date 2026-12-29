@@ -45,7 +45,7 @@ comes from. `sentinel rules lint [FILE...]` checks rules for mistakes. Without a
 
 Every finding has a severity (how bad a leak would be) and a confidence from 0 to 1 (how likely it is
 to be a real secret). A scan fails only if a finding reaches both `fail_on` and `min_confidence`.
-Weaker findings are still listed, marked "not blocking". The flags `--fail-on` and
+Weaker findings are still listed, under "NOT BLOCKING". The flags `--fail-on` and
 `--min-confidence` override the config.
 
 Confidence starts at the rule's value (1.0 for most provider formats, 0.6 for generic and entropy

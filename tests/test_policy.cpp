@@ -44,7 +44,7 @@ TEST_CASE("Fail policy decides the exit code", "[policy][cli]") {
     repo.write("a.py", "password = \"changeme\"\n");
     std::string out;
     REQUIRE(scan(repo, {}, &out) == 0);
-    REQUIRE(out.find("not blocking") != std::string::npos);
+    REQUIRE(out.find("NOT BLOCKING (1)") != std::string::npos);
 }
 
 TEST_CASE("Reports: private files, SARIF without secrets, odd bytes", "[policy][cli]") {
@@ -81,6 +81,33 @@ TEST_CASE("Reports: private files, SARIF without secrets, odd bytes", "[policy][
     REQUIRE(out.find('\x1b') == std::string::npos);
 
     REQUIRE(scan(repo, {"--output", "/nonexistent/x"}) == 2);
+}
+
+TEST_CASE("Text report groups findings and sorts them by severity", "[policy][cli]") {
+    const GitRepo repo("text");
+    const std::string key = fake_aws_key('T');
+    repo.write("a.py", "password = \"q8Zk2LmX0pVw\"\n");
+    repo.write("b.py", "k = \"" + key + "\"\n");
+    repo.write("tests/c.py", "password = \"q8Zk2LmX0pVw\"\n");
+    std::string out;
+    REQUIRE(scan(repo, {}, &out) == 1);
+    REQUIRE(out ==
+            "SECRETS (2)\n\n"
+            "  SEVERITY  CONFIDENCE  RULE               SECRET    LOCATION\n"
+            "  critical  1.00        aws-access-key-id  AKIA****  b.py:1:6\n"
+            "  medium    0.70        generic-password   q8Zk****  a.py:1:13\n\n"
+            "NOT BLOCKING (1)\n\n"
+            "  SEVERITY  CONFIDENCE  RULE              SECRET    LOCATION\n"
+            "  medium    0.40        generic-password  q8Zk****  tests/c.py:1:13\n\n"
+            "Found 2 secrets: 1 critical, 1 medium (3 files scanned).\n"
+            "1 weaker match does not block: low confidence or severity.\n");
+    REQUIRE(scan(repo, {"--verbose"}, &out) == 1);
+    REQUIRE(out.find("ENTROPY  FINGERPRINT") != std::string::npos);
+    // A long value does not push the other rows apart.
+    repo.write("b.py", "k = \"postgres://u:" + std::string(20, 'x') + "Zq7" + std::string(60, 'w') +
+                           "@db.corp.net/x\"\n");
+    scan(repo, {"--no-redact"}, &out);
+    REQUIRE(out.find("q8Zk2LmX0pVw" + std::string(60, ' ')) == std::string::npos);
 }
 
 TEST_CASE("Stale baseline entries are reported on full scans only", "[baseline][cli]") {
